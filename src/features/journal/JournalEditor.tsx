@@ -11,12 +11,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { search } from '@/data/search';
 import { assetsRepo, assetObjectUrl } from '@/data/repos/assets';
+import { notesRepo } from '@/data/repos/notes';
+import { settingsRepo } from '@/data/repos/settings';
 import { DEFAULT_JOURNAL_TEMPLATES } from '@/features/journal/journal-prompts';
 import { cn } from '@/lib/cn';
 
 import { Callout } from './tiptap/callout';
 import { JournalImage } from './tiptap/journal-image';
+import { TaskMarkdownInput } from './tiptap/task-markdown';
 import { WikilinkExtension } from './tiptap/wikilink-extension';
+import { WikilinkSuggestionList, type WikilinkSuggestionListRef } from './tiptap/wikilink-suggestion';
 
 export type EditorBridge = {
   forceSave: () => void;
@@ -24,13 +28,15 @@ export type EditorBridge = {
 };
 
 type Props = {
+  sessionKey: string;
   spaceId: string;
+  journalDate: string;
   title: string;
   content: unknown;
   editable: boolean;
   onTitleChange: (title: string) => void;
   onDocChange: (json: unknown) => void;
-  onFirstKeystroke?: () => void;
+  onBeforeNavigate?: () => Promise<void>;
   bridgeRef?: React.MutableRefObject<EditorBridge | null>;
   focusMode?: boolean;
   typewriterScroll?: boolean;
@@ -42,59 +48,7 @@ type SlashItem = {
   run: (ed: NonNullable<ReturnType<typeof useEditor>>) => void;
 };
 
-function useSlashItems(): SlashItem[] {
-  return useMemo(
-    () => [
-      {
-        id: 'h1',
-        label: 'Heading 1',
-        run: (ed) => ed.chain().focus().toggleHeading({ level: 1 }).run(),
-      },
-      {
-        id: 'h2',
-        label: 'Heading 2',
-        run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run(),
-      },
-      { id: 'bullet', label: 'Bullet list', run: (ed) => ed.chain().focus().toggleBulletList().run() },
-      { id: 'ordered', label: 'Numbered list', run: (ed) => ed.chain().focus().toggleOrderedList().run() },
-      { id: 'todo', label: 'Todo list', run: (ed) => ed.chain().focus().toggleTaskList().run() },
-      { id: 'quote', label: 'Quote', run: (ed) => ed.chain().focus().toggleBlockquote().run() },
-      { id: 'divider', label: 'Divider', run: (ed) => ed.chain().focus().setHorizontalRule().run() },
-      { id: 'code', label: 'Code block', run: (ed) => ed.chain().focus().toggleCodeBlock().run() },
-      {
-        id: 'callout',
-        label: 'Callout',
-        run: (ed) => ed.chain().focus().insertContent({ type: 'callout', content: [{ type: 'paragraph' }] }).run(),
-      },
-      {
-        id: 'date',
-        label: 'Date',
-        run: (ed) =>
-          ed
-            .chain()
-            .focus()
-            .insertContent(new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }))
-            .run(),
-      },
-      {
-        id: 'daily',
-        label: 'Template · Daily',
-        run: (ed) => ed.commands.setContent(structuredClone(DEFAULT_JOURNAL_TEMPLATES.daily.content)),
-      },
-      {
-        id: 'weekly',
-        label: 'Template · Weekly review',
-        run: (ed) => ed.commands.setContent(structuredClone(DEFAULT_JOURNAL_TEMPLATES.weekly.content)),
-      },
-      {
-        id: 'gratitude',
-        label: 'Template · Gratitude',
-        run: (ed) => ed.commands.setContent(structuredClone(DEFAULT_JOURNAL_TEMPLATES.gratitude.content)),
-      },
-    ],
-    [],
-  );
-}
+type WikiPopup = { q: string; from: number; to: number; top: number; left: number };
 
 export function JournalEditor({
   spaceId,
@@ -103,22 +57,34 @@ export function JournalEditor({
   editable,
   onTitleChange,
   onDocChange,
-  onFirstKeystroke,
+  onBeforeNavigate,
   bridgeRef,
   focusMode,
-  typewriterScroll,
 }: Props) {
-  const firstKey = useRef(false);
   const slashItems = useSlashItems();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const wikiListRef = useRef<WikilinkSuggestionListRef>(null);
+  const pendingSlashRef = useRef<SlashItem | null>(null);
   const [slash, setSlash] = useState<{ q: string; top: number; left: number } | null>(null);
-  const [wiki, setWiki] = useState<{ q: string; from: number; top: number; left: number } | null>(null);
-  const [wikiHits, setWikiHits] = useState<{ id: string; type: string; title: string }[]>([]);
+  const [wiki, setWiki] = useState<WikiPopup | null>(null);
+  const [wikiHits, setWikiHits] = useState<{ id: string; type: string; title: string; snippet: string }[]>([]);
+  const [templates, setTemplates] = useState(DEFAULT_JOURNAL_TEMPLATES);
+
+  useEffect(() => {
+    void settingsRepo.get<typeof DEFAULT_JOURNAL_TEMPLATES>('journal.templates').then((t) => {
+      if (t) setTemplates({ ...DEFAULT_JOURNAL_TEMPLATES, ...t });
+    });
+  }, []);
 
   const extensions = useMemo(
     () => [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        blockquote: { HTMLAttributes: { class: 'journal-blockquote' } },
+      }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      TaskMarkdownInput,
       Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
       Highlight,
       Typography,
@@ -140,28 +106,20 @@ export function JournalEditor({
         class:
           'prose-journal min-h-[50vh] max-w-none outline-none focus:outline-none text-[0.95rem] leading-relaxed text-tx',
       },
+      handleKeyDown: (_view, event) => {
+        if (wiki && wikiListRef.current?.onKeyDown(event)) {
+          event.preventDefault();
+          return true;
+        }
+        return false;
+      },
       handleDrop(view, event) {
         const files = event.dataTransfer?.files;
         if (!files?.length) return false;
         const file = files[0];
         if (!file?.type.startsWith('image/')) return false;
         event.preventDefault();
-        void (async () => {
-          const asset = await assetsRepo.createFromBlob(file);
-          const url = assetObjectUrl(asset.blob);
-          const imgType = view.state.schema.nodes.journalImage;
-          if (!imgType) return;
-          const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          if (!coords) return;
-          view.dispatch(
-            view.state.tr.insert(
-              coords.pos,
-              imgType.create({ assetId: asset.id, alt: file.name }),
-            ),
-          );
-          const el = view.dom.querySelector(`img[data-asset-id="${asset.id}"]`) as HTMLImageElement | null;
-          if (el) el.src = url;
-        })();
+        void insertImageFile(view, file, event.clientX, event.clientY);
         return true;
       },
       handlePaste(view, event) {
@@ -172,103 +130,130 @@ export function JournalEditor({
           const file = item.getAsFile();
           if (!file?.type.startsWith('image/')) continue;
           event.preventDefault();
-          void (async () => {
-            const asset = await assetsRepo.createFromBlob(file);
-            const url = assetObjectUrl(asset.blob);
-            const imgType = view.state.schema.nodes.journalImage;
-            if (!imgType) return;
-            const { from } = view.state.selection;
-            view.dispatch(
-              view.state.tr.insert(from, imgType.create({ assetId: asset.id, alt: file.name })),
-            );
-            const el = view.dom.querySelector(`img[data-asset-id="${asset.id}"]`) as HTMLImageElement | null;
-            if (el) el.src = url;
-          })();
+          void insertImageFile(view, file);
           return true;
         }
         return false;
       },
     },
-    onUpdate({ editor: ed }) {
-      if (!firstKey.current) {
-        firstKey.current = true;
-        onFirstKeystroke?.();
-      }
+    onUpdate({ editor: ed, transaction }) {
+      if (!transaction.docChanged) return;
       onDocChange(ed.getJSON());
-      const { from } = ed.state.selection;
-      const $from = ed.state.doc.resolve(from);
-      const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
-      if (textBefore.endsWith('/') && textBefore.length === 1) {
-        const coords = ed.view.coordsAtPos(from);
-        setSlash({ q: '', top: coords.bottom, left: coords.left });
-      } else if (slash && textBefore.startsWith('/')) {
-        setSlash((s) => (s ? { ...s, q: textBefore.slice(1) } : null));
-      } else {
-        setSlash(null);
-      }
-      const wikiMatch = textBefore.match(/\[\[([^\]]*)$/);
-      if (wikiMatch) {
-        const coords = ed.view.coordsAtPos(from);
-        const q = wikiMatch[1] ?? '';
-        setWiki({ q, from: from - wikiMatch[0].length, top: coords.bottom, left: coords.left });
-        void search(q, { spaceId, limit: 8 }).then((hits) =>
-          setWikiHits(hits.map((h) => ({ id: h.id, type: h.type, title: h.title }))),
-        );
-      } else {
-        setWiki(null);
-        setWikiHits([]);
-      }
+      updateSlashMenu(ed);
+      updateWikiMenu(ed);
     },
   });
 
+  async function insertImageFile(
+    view: NonNullable<ReturnType<typeof useEditor>>['view'],
+    file: File,
+    clientX?: number,
+    clientY?: number,
+  ) {
+    if (!view) return;
+    const asset = await assetsRepo.createFromBlob(file);
+    const url = assetObjectUrl(asset.blob);
+    const imgType = view.state.schema.nodes.journalImage;
+    if (!imgType) return;
+    let pos = view.state.selection.from;
+    if (clientX != null && clientY != null) {
+      const coords = view.posAtCoords({ left: clientX, top: clientY });
+      if (coords) pos = coords.pos;
+    }
+    view.dispatch(
+      view.state.tr.insert(pos, imgType.create({ assetId: asset.id, alt: file.name })),
+    );
+    const el = view.dom.querySelector(`img[data-asset-id="${asset.id}"]`) as HTMLImageElement | null;
+    if (el) el.src = url;
+  }
+
+  function updateSlashMenu(ed: NonNullable<ReturnType<typeof useEditor>>) {
+    const { from } = ed.state.selection;
+    const $from = ed.state.doc.resolve(from);
+    const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
+    const slashIdx = textBefore.lastIndexOf('/');
+    if (slashIdx === 0 || (slashIdx > 0 && /\s/.test(textBefore[slashIdx - 1]!))) {
+      const q = textBefore.slice(slashIdx + 1);
+      if (!q.includes(' ')) {
+        const coords = ed.view.coordsAtPos(from);
+        setSlash({ q, top: coords.bottom, left: coords.left });
+        return;
+      }
+    }
+    setSlash(null);
+  }
+
+  function updateWikiMenu(ed: NonNullable<ReturnType<typeof useEditor>>) {
+    const { from } = ed.state.selection;
+    const $from = ed.state.doc.resolve(from);
+    const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
+    const match = textBefore.match(/\[\[([^\]]*)$/);
+    if (match) {
+      const q = match[1] ?? '';
+      const coords = ed.view.coordsAtPos(from);
+      const fromPos = from - match[0].length;
+      setWiki({ q, from: fromPos, to: from, top: coords.bottom, left: coords.left });
+      void search(q, { spaceId, limit: 8 }).then((hits) =>
+        setWikiHits(
+          hits.map((h) => ({ id: h.id, type: h.type, title: h.title, snippet: h.snippet.slice(0, 80) })),
+        ),
+      );
+    } else {
+      setWiki(null);
+      setWikiHits([]);
+    }
+  }
+
   useEffect(() => {
     if (!editor) return;
-    const current = JSON.stringify(editor.getJSON());
-    const next = JSON.stringify(content ?? { type: 'doc', content: [] });
-    if (current !== next) {
-      editor.commands.setContent(content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, {
-        emitUpdate: false,
-      });
+    const wikilink = editor.extensionManager.extensions.find((e) => e.name === 'wikilink');
+    if (wikilink) {
+      (wikilink.storage as { onNavigate?: (href: string) => Promise<void> }).onNavigate =
+        onBeforeNavigate ?? (async () => {});
     }
-  }, [content, editor]);
+  }, [editor, onBeforeNavigate]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.commands.setContent(content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, {
+      emitUpdate: false,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- remount via session key
+  }, [editor]);
 
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editable, editor]);
 
-  useEffect(() => {
-    if (!editor || !typewriterScroll) return;
-    const onSel = () => {
-      const { from } = editor.state.selection;
-      const coords = editor.view.coordsAtPos(from);
-      const mid = window.innerHeight / 2;
-      if (coords.top > mid + 40 || coords.top < mid - 120) {
-        window.scrollBy({ top: coords.top - mid, behavior: 'smooth' });
+  const pickWiki = useCallback(
+    async (pick: { id: string; type: string; title: string } | { create: string }) => {
+      if (!editor || !wiki) return;
+      let label: string;
+      let attrs: Record<string, unknown>;
+      if ('create' in pick) {
+        const note = await notesRepo.create({
+          spaceId,
+          title: pick.create,
+          content: null,
+          tags: [],
+          pinned: false,
+        });
+        label = note.title;
+        attrs = { label, targetType: 'note', targetId: note.id };
+      } else {
+        label = pick.title;
+        attrs = { label, targetType: pick.type, targetId: pick.id };
       }
-    };
-    editor.on('selectionUpdate', onSel);
-    return () => {
-      editor.off('selectionUpdate', onSel);
-    };
-  }, [editor, typewriterScroll]);
-
-  useEffect(() => {
-    if (!editor?.view?.dom) return;
-    const root = editor.view.dom;
-    const load = async () => {
-      const imgs = root.querySelectorAll('img[data-asset-id]');
-      for (const el of imgs) {
-        const id = el.getAttribute('data-asset-id');
-        if (!id || (el as HTMLImageElement).src) continue;
-        const asset = await assetsRepo.get(id);
-        if (asset) (el as HTMLImageElement).src = assetObjectUrl(asset.blob);
-      }
-    };
-    void load();
-    const obs = new MutationObserver(() => void load());
-    obs.observe(root, { childList: true, subtree: true });
-    return () => obs.disconnect();
-  }, [editor]);
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from: wiki.from, to: wiki.to })
+        .insertContent({ type: 'wikilink', attrs })
+        .run();
+      setWiki(null);
+    },
+    [editor, wiki, spaceId],
+  );
 
   const pickSlash = useCallback(
     (item: SlashItem) => {
@@ -276,32 +261,20 @@ export function JournalEditor({
       const { from } = editor.state.selection;
       const $from = editor.state.doc.resolve(from);
       const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
-      const start = from - textBefore.length;
-      editor.chain().focus().deleteRange({ from: start, to: from }).run();
-      item.run(editor);
+      const slashIdx = textBefore.lastIndexOf('/');
+      if (slashIdx >= 0) {
+        const lineStart = from - ($from.parentOffset - slashIdx);
+        editor.chain().focus().deleteRange({ from: lineStart, to: from }).run();
+      }
+      if (item.id === 'image') {
+        pendingSlashRef.current = null;
+        fileRef.current?.click();
+      } else {
+        item.run(editor);
+      }
       setSlash(null);
     },
     [editor],
-  );
-
-  const pickWiki = useCallback(
-    (hit: { id: string; type: string; title: string } | null, createLabel?: string) => {
-      if (!editor || !wiki) return;
-      const label = hit?.title ?? createLabel ?? wiki.q;
-      const node = editor.schema.nodes.wikilink;
-      if (!node) return;
-      const attrs = hit
-        ? { label, targetType: hit.type, targetId: hit.id }
-        : { label, targetType: null, targetId: null };
-      editor
-        .chain()
-        .focus()
-        .deleteRange({ from: wiki.from, to: editor.state.selection.from })
-        .insertContent({ type: 'wikilink', attrs })
-        .run();
-      setWiki(null);
-    },
-    [editor, wiki],
   );
 
   useEffect(() => {
@@ -309,31 +282,32 @@ export function JournalEditor({
     bridgeRef.current = {
       forceSave: () => onDocChange(editor?.getJSON()),
       insertTemplate: (key) => {
-        editor?.commands.setContent(structuredClone(DEFAULT_JOURNAL_TEMPLATES[key].content));
+        const tpl = templates[key]?.content ?? DEFAULT_JOURNAL_TEMPLATES[key].content;
+        editor?.commands.setContent(structuredClone(tpl));
       },
     };
-  }, [bridgeRef, editor, onDocChange]);
+  }, [bridgeRef, editor, onDocChange, templates]);
 
-  const filteredSlash = slashItems.filter((it) =>
-    it.label.toLowerCase().includes((slash?.q ?? '').toLowerCase()),
-  );
+  const filteredSlash = slashItems
+    .concat(templateSlashItems(templates))
+    .filter((it) => it.label.toLowerCase().includes((slash?.q ?? '').toLowerCase()));
 
   return (
-    <article
-      className={cn(
-        'flex min-h-0 min-w-0 flex-col',
-        focusMode && 'mx-auto w-full max-w-[42rem] px-4',
-      )}
-    >
+    <article className={cn('flex min-h-0 min-w-0 flex-col', focusMode && 'w-full')}>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file && editor?.view) void insertImageFile(editor.view, file);
+          e.target.value = '';
+        }}
+      />
       <input
         value={title}
-        onChange={(e) => {
-          if (!firstKey.current) {
-            firstKey.current = true;
-            onFirstKeystroke?.();
-          }
-          onTitleChange(e.target.value);
-        }}
+        onChange={(e) => onTitleChange(e.target.value)}
         className="mb-2 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none"
         placeholder="Entry title"
         spellCheck
@@ -360,30 +334,81 @@ export function JournalEditor({
       ) : null}
 
       {wiki ? (
-        <ul
-          className="fixed z-50 max-h-64 w-64 overflow-auto rounded-lg border border-line bg-s2 py-1 text-sm shadow-lg"
-          style={{ top: wiki.top, left: wiki.left }}
-        >
-          {wikiHits.map((h) => (
-            <li key={`${h.type}-${h.id}`}>
-              <button type="button" className="w-full px-3 py-1.5 text-left hover:bg-s3" onClick={() => pickWiki(h)}>
-                <span className="text-tx-3 text-xs uppercase">{h.type}</span> {h.title}
-              </button>
-            </li>
-          ))}
-          {wiki.q.trim() ? (
-            <li>
-              <button
-                type="button"
-                className="w-full px-3 py-1.5 text-left text-accent hover:bg-s3"
-                onClick={() => pickWiki(null, wiki.q.trim())}
-              >
-                Create note &ldquo;{wiki.q.trim()}&rdquo;
-              </button>
-            </li>
-          ) : null}
-        </ul>
+        <div className="fixed z-50" style={{ top: wiki.top, left: wiki.left }}>
+          <WikilinkSuggestionList
+            ref={wikiListRef}
+            items={wikiHits}
+            query={wiki.q}
+            command={(pick) => {
+              void pickWiki(pick);
+            }}
+          />
+        </div>
       ) : null}
     </article>
+  );
+}
+
+function templateSlashItems(
+  templates: typeof DEFAULT_JOURNAL_TEMPLATES,
+): SlashItem[] {
+  return (['daily', 'weekly', 'gratitude'] as const).map((key) => ({
+    id: `tpl-${key}`,
+    label: `Template · ${templates[key]?.name ?? key}`,
+    run: (ed) => ed.commands.setContent(structuredClone(templates[key]!.content)),
+  }));
+}
+
+function useSlashItems(): SlashItem[] {
+  return useMemo(
+    () => [
+      { id: 'h1', label: 'Heading 1', run: (ed) => ed.chain().focus().toggleHeading({ level: 1 }).run() },
+      { id: 'h2', label: 'Heading 2', run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run() },
+      { id: 'h3', label: 'Heading 3', run: (ed) => ed.chain().focus().toggleHeading({ level: 3 }).run() },
+      { id: 'bullet', label: 'Bullet list', run: (ed) => ed.chain().focus().toggleBulletList().run() },
+      { id: 'ordered', label: 'Numbered list', run: (ed) => ed.chain().focus().toggleOrderedList().run() },
+      { id: 'todo', label: 'Todo list', run: (ed) => ed.chain().focus().toggleTaskList().run() },
+      {
+        id: 'quote',
+        label: 'Quote',
+        run: (ed) =>
+          ed
+            .chain()
+            .focus()
+            .insertContent({
+              type: 'blockquote',
+              attrs: { class: 'journal-blockquote' },
+              content: [{ type: 'paragraph' }],
+            })
+            .run(),
+      },
+      { id: 'divider', label: 'Divider', run: (ed) => ed.chain().focus().setHorizontalRule().run() },
+      { id: 'code', label: 'Code block', run: (ed) => ed.chain().focus().toggleCodeBlock().run() },
+      {
+        id: 'callout',
+        label: 'Callout',
+        run: (ed) =>
+          ed.chain().focus().insertContent({ type: 'callout', content: [{ type: 'paragraph' }] }).run(),
+      },
+      {
+        id: 'date',
+        label: 'Date',
+        run: (ed) =>
+          ed
+            .chain()
+            .focus()
+            .insertContent(
+              new Date().toLocaleDateString(undefined, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }),
+            )
+            .run(),
+      },
+      { id: 'image', label: 'Image', run: () => {} },
+    ],
+    [],
   );
 }

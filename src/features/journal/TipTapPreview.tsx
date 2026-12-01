@@ -157,10 +157,10 @@ export function TipTapPreview({
   if (!content || typeof content !== 'object') return null;
   const doc = content as TipTapNode;
   const wrap = clamp
-    ? 'overflow-hidden [mask-image:linear-gradient(#000_78%,transparent)]'
+    ? 'line-clamp-6 overflow-hidden [mask-image:linear-gradient(#000_85%,transparent)]'
     : '';
   return (
-    <div className={cn('text-tile-body leading-relaxed text-tx', wrap, className)}>
+    <div className={cn('text-tile-body leading-relaxed text-tx break-words', wrap, className)}>
       <Walk nodes={doc.content} />
     </div>
   );

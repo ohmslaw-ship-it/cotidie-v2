@@ -17,6 +17,7 @@ import {
 } from '@/data/hooks';
 import { tasksRepo } from '@/data/repos/tasks';
 import type { Task } from '@/data/types';
+import { formatWordCount } from '@/features/journal/format';
 import { TipTapPreview } from '@/features/journal/TipTapPreview';
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄'] as const;
@@ -152,18 +153,22 @@ export function TodayBento() {
         headerEnd={
           todayEntry ? (
             <Link to="/journal" className="text-inherit hover:opacity-80">
-              {journalWords} words · open ↗
+              {formatWordCount(journalWords)} words · open ↗
             </Link>
           ) : undefined
         }
       >
         {todayEntry ? (
-          <>
-            <p className="text-tile-lead mb-[0.7rem]">{journalTitle ?? 'Today'}</p>
+          <div className="flex min-h-0 flex-1 flex-col gap-0">
+            <p className="text-tile-lead mb-2 shrink-0">{journalTitle ?? 'Today'}</p>
             {journalContent ? (
-              <TipTapPreview content={journalContent} clamp className="min-h-0 flex-1" />
+              <TipTapPreview
+                content={journalContent}
+                clamp
+                className="mb-2 min-h-0 shrink overflow-hidden"
+              />
             ) : null}
-            <div className="mt-auto flex gap-1.5 pt-2.5">
+            <div className="mt-auto flex shrink-0 gap-1.5 pt-2">
               {MOODS.map((m, i) => (
                 <span
                   key={i}
@@ -177,7 +182,7 @@ export function TodayBento() {
                 </span>
               ))}
             </div>
-          </>
+          </div>
         ) : (
           <button
             type="button"

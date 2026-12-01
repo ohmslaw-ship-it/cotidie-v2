@@ -5,6 +5,7 @@ import { richJournalDoc, tipTapDocFromBlocks, heading, inlineFromMarkdownish } f
 import type { Entry, Habit, HabitLog, Link, Note, Project, Space, Tag, Task } from './types';
 import { clearAllData } from './backup';
 import { rebuildSearchIndex } from './search';
+import { BODY_TASKS, JOBS_TASKS, LIFE_TASKS, dayTasksForSpace } from './seed-task-pool';
 
 type SpaceKey = 'life' | 'jobs' | 'body';
 
@@ -73,60 +74,63 @@ const JOURNAL_BY_SPACE: Record<
       'Small win before lunch',
       'Sunday reset',
       'Evening wind-down',
+      'Morning intention',
+      'Midweek check-in',
+      'Grateful for small things',
+      'Quiet hour',
+      'Calls & connections',
+      'Creative block',
     ],
     bodies: [
       'Woke before the alarm for once. Poha with chai, then a slow morning read. The Meesho rejection still stings — logged it and moved on.\n\nLunch with Aai & Baba was the highlight. Walk at Pashan lake at 18:30 — air felt clear after last week’s haze.',
       'Kept Cotidie scope tight: typography and Today tiles only. No new features creeping in.\n\n[[Inspired — Marty Cagan]] after dinner — ch. 7 on discovery.',
       'Long call with Darshan about the Figma plugin. Brain full. Early bed.',
       'Pay Airtel bill, tidy desk. Grateful for a quiet Pune evening.',
+      'Rain on the tin roof — rare for Pune. Stayed in, read, journaled without guilt.',
+      'Portfolio tweaks felt endless; set a 45-minute timer and stopped on time.',
+      'Walked to Mandai for kothimbir; bumped into an old college friend.',
+      'Energy low until the lake walk. Note to self: movement before meetings.',
+      'Felt scattered — wrote three priorities on paper and stuck to them.',
+      'Family WhatsApp was noisy; muted for an hour. Peace returned quickly.',
     ],
   },
   jobs: {
-    titles: ['Pipeline check-in', 'After the mock', 'Application batch'],
+    titles: [
+      'Pipeline check-in',
+      'After the mock',
+      'Application batch',
+      'Cover letter sprint',
+      'Metrics practice',
+      'Portfolio polish',
+      'Referral follow-up',
+      'Rejection processing',
+      'Offer math',
+      'Networking nudge',
+    ],
     bodies: [
       'Razorpay APM due today — rewrote the opening para three times. [[Razorpay APM — role notes]] is the anchor doc.\n\nGroww round 2 on Thursday; need a payments teardown example.',
       'Aditi’s mock was sharp — I jumped to solutions too fast. Note for next time: pause, ask clarifying questions.',
       'Six roles active. Two interviewing. Response rate still low; portfolio deploy matters.',
+      'Swiggy take-home outline done; still need the success metric story.',
+      'Compared checkout flows — Razorpay vs CRED. Screenshots in portfolio draft.',
+      'Kunal shared recruiter intel; updated target list with three Pune roles.',
+      'Meesho rejection stung less than last week. Wrote what I learned anyway.',
+      'Practice estimation: rides in Pune per day. Off by 4× — good to know.',
+      'LinkedIn post draft half-done; keeping it short this time.',
+      'Scheduled two mocks for next week — calendar finally looks like a pipeline.',
     ],
   },
   body: {
-    titles: ['Push day', 'Recovery', 'Steps & sleep'],
+    titles: ['Push day', 'Recovery', 'Steps & sleep', 'Legs & lungs', 'Mobility AM', 'Fuel check'],
     bodies: [
       'Bench 62.5 kg — finally moved the weight. OHP felt heavy on set 3. Gold’s was crowded but focused.\n\nHit 6.2k steps; evening walk should close the gap.',
       'Stretching and lots of water. Knee fine after yesterday’s volume.',
       'Sleep 00:50 → 06:20. No alarm. Bed-by-12:30 streak at 2 days.',
+      'Leg press PR attempt — stayed conservative. Sauna booked tomorrow.',
+      'Skipped gym; 9k steps at Pashan instead. Knee thanked me.',
+      'Meal prep Sunday: paneer, dal, roasted veggies. Macros on track.',
     ],
   },
-};
-
-const TASK_POOL: Record<SpaceKey, string[]> = {
-  life: [
-    'Lunch with Aai & Baba',
-    'Walk at Pashan lake',
-    'Read — Inspired ch. 7–8',
-    'Pay Airtel fibre bill',
-    'Rewrite case study intro',
-    'Water plants on the balcony',
-    'Call Darshan — plugin feedback',
-  ],
-  jobs: [
-    'Send Razorpay APM application',
-    'Mock PM interview · Aditi',
-    'Call Rohan re: CRED',
-    'Swiggy take-home: metrics',
-    'Update portfolio hero',
-    'Groww — round 2 prep',
-    'Reply to Zepto recruiter',
-  ],
-  body: [
-    'Push day — bench, OHP, dips',
-    'Walk 8k steps',
-    'Sleep by 12:30',
-    'Meal prep — paneer bhurji',
-    'Book dentist — Baner clinic',
-    'Leg day — Gold’s 07:00',
-    'Hydration — 3 L water',
-  ],
 };
 
 function tipTapParagraph(text: string) {
@@ -298,8 +302,9 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       if (Math.random() < 0.1) continue;
       const key = spaceKeyForId(spaceId, spaceMap);
       const pack = JOURNAL_BY_SPACE[key];
-      const title = pack.titles[i % pack.titles.length]!;
-      let body = pack.bodies[i % pack.bodies.length]!;
+      const pick = (i * 17 + spaceId.charCodeAt(0) + date.charCodeAt(8)) % 997;
+      const title = pack.titles[pick % pack.titles.length]!;
+      let body = pack.bodies[(pick + i) % pack.bodies.length]!;
       if (date !== today && Math.random() < 0.35) {
         body = body.split('\n\n')[0] ?? body;
       }
@@ -391,52 +396,61 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
   const tasks: Task[] = [];
   const statuses = ['todo', 'doing', 'done'] as const;
   const times = ['07:00', '10:00', '12:30', '14:00', '16:00', '18:30', '21:30'] as const;
-  const titlesUsedByDay = new Map<string, Set<string>>();
-
-  for (let t = 0; t < 120; t++) {
-    const spaceId = spaceIds[t % spaceIds.length]!;
-    const key = spaceKeyForId(spaceId, spaceMap);
-    const pool = TASK_POOL[key];
-    const status = statuses[t % statuses.length]!;
-    const due = t % 9 === 0 ? today : addDays(today, (t % 14) - 3);
-    const dayKey = `${spaceId}:${due ?? 'none'}`;
-    let used = titlesUsedByDay.get(dayKey);
-    if (!used) {
-      used = new Set();
-      titlesUsedByDay.set(dayKey, used);
+  const poolByKey: Record<SpaceKey, string[]> = {
+    life: LIFE_TASKS,
+    jobs: JOBS_TASKS,
+    body: BODY_TASKS,
+  };
+  const timesUsedByDay = new Map<string, Set<string>>();
+  let order = 0;
+  for (let dayOffset = 0; dayOffset < opts.days && order < 120; dayOffset++) {
+    const due = addDays(start, dayOffset);
+    for (const spaceId of spaceIds) {
+      const key = spaceKeyForId(spaceId, spaceMap);
+      const pool = poolByKey[key];
+      const dayKey = `${spaceId}:${due}`;
+      const titles = dayTasksForSpace(pool, dayKey, 2, dayOffset);
+      for (let ti = 0; ti < titles.length && order < 120; ti++) {
+        const title = titles[ti]!;
+        const status = statuses[order % statuses.length]!;
+        let dueTime: string | null = due === today ? times[order % times.length]! : null;
+        if (dueTime) {
+          let usedTimes = timesUsedByDay.get(dayKey);
+          if (!usedTimes) {
+            usedTimes = new Set();
+            timesUsedByDay.set(dayKey, usedTimes);
+          }
+          while (usedTimes.has(dueTime) && usedTimes.size < times.length) {
+            dueTime = times[(order + usedTimes.size) % times.length]!;
+          }
+          if (usedTimes.has(dueTime)) dueTime = null;
+          else usedTimes.add(dueTime);
+        }
+        const noteHint =
+          key === 'jobs'
+            ? 'See linked note for bullets.'
+            : key === 'body'
+              ? 'Baner / Pashan — keep it simple.'
+              : 'Family & reading blocks when possible.';
+        tasks.push({
+          id: newId(),
+          spaceId,
+          title,
+          notes: noteHint,
+          status,
+          priority: order % 4,
+          dueDate: order % 7 === 0 ? null : due,
+          dueTime,
+          doneAt: status === 'done' ? nowIso() : null,
+          projectId: order % 4 === 0 ? projects[order % projects.length]!.id : null,
+          order,
+          tags: order % 6 === 0 ? [tags[2]!.name] : [],
+          deletedAt: null,
+          ...stampPair(),
+        });
+        order += 1;
+      }
     }
-    let pick = t % pool.length;
-    let title = pool[pick]!;
-    let attempts = 0;
-    while (used.has(title) && attempts < pool.length) {
-      pick = (pick + 1) % pool.length;
-      title = pool[pick]!;
-      attempts += 1;
-    }
-    if (used.has(title)) title = `${title} #${t}`;
-    used.add(title);
-    const noteHint =
-      key === 'jobs'
-        ? 'See linked note for bullets.'
-        : key === 'body'
-          ? 'Baner / Pashan — keep it simple.'
-          : 'Family & reading blocks when possible.';
-    tasks.push({
-      id: newId(),
-      spaceId,
-      title,
-      notes: noteHint,
-      status,
-      priority: t % 4,
-      dueDate: t % 5 === 0 ? null : due,
-      dueTime: due === today ? times[t % times.length]! : t % 7 === 0 ? '10:00' : null,
-      doneAt: status === 'done' ? nowIso() : null,
-      projectId: t % 4 === 0 ? projects[t % projects.length]!.id : null,
-      order: t,
-      tags: t % 6 === 0 ? [tags[2]!.name] : [],
-      deletedAt: null,
-      ...stampPair(),
-    });
   }
 
   const habits: Habit[] = [

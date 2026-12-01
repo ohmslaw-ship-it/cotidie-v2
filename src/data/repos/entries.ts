@@ -4,6 +4,7 @@ import { db } from '../db';
 import { docPlainText } from '../plain-text';
 import type { Entry } from '../types';
 import { entryKindSchema, entrySchema, tipTapJsonSchema } from '../types';
+import { hasSubstantiveContent } from '../entry-content';
 import { syncEntryLinks } from '../entry-links';
 import { extractHashTagsFromDoc } from '../tiptap-doc';
 import { indexSearchDoc, removeSearchDoc } from '../search';
@@ -24,6 +25,8 @@ const updateSchema = entrySchema
   .partial()
   .omit({ id: true, createdAt: true, plainText: true })
   .strict();
+
+const dailySaveLocks = new Map<string, Promise<Entry | null>>();
 
 export const entriesRepo = {
   async create(input: z.input<typeof createSchema>): Promise<Entry> {
@@ -157,5 +160,98 @@ export const entriesRepo = {
   async hardDelete(id: string): Promise<void> {
     await db.entries.delete(id);
     void removeSearchDoc(id);
+  },
+
+  /**
+   * Idempotent daily save: creates at most one row per [spaceId+date] inside a transaction
+   * when content is substantive. Returns null if nothing to persist (empty day).
+   */
+  async saveDailySession(
+    spaceId: string,
+    date: string,
+    opts: {
+      entryId?: string | null;
+      title: string;
+      content: Entry['content'];
+      mood: number | null;
+      energy: number | null;
+      tags: string[];
+    },
+  ): Promise<Entry | null> {
+    const lockKey = `${spaceId}:${date}`;
+    const prev = dailySaveLocks.get(lockKey) ?? Promise.resolve(null);
+    const result = prev.then(() => this.saveDailySessionLocked(spaceId, date, opts));
+    dailySaveLocks.set(lockKey, result);
+    return result;
+  },
+
+  async saveDailySessionLocked(
+    spaceId: string,
+    date: string,
+    opts: {
+      entryId?: string | null;
+      title: string;
+      content: Entry['content'];
+      mood: number | null;
+      energy: number | null;
+      tags: string[];
+    },
+  ): Promise<Entry | null> {
+    const substantive = hasSubstantiveContent(opts.content, opts.title);
+    if (!opts.entryId && !substantive) {
+      return null;
+    }
+
+    let existing: Entry | undefined;
+    if (opts.entryId) {
+      existing = await db.entries.get(opts.entryId);
+    }
+    if (!existing) {
+      existing = await db.entries
+        .where('[spaceId+date]')
+        .equals([spaceId, date])
+        .filter((e) => e.kind === 'daily' && e.deletedAt == null)
+        .first();
+    }
+
+    if (existing) {
+      return this.update(existing.id, {
+        title: opts.title,
+        content: opts.content,
+        mood: opts.mood ?? existing.mood,
+        energy: opts.energy ?? existing.energy,
+        tags: opts.tags,
+      });
+    }
+
+    if (!substantive) return null;
+
+    await onFirstWrite();
+    const plainText = docPlainText(opts.content, opts.title);
+    const row: Entry = {
+      id: makeId(),
+      spaceId,
+      date,
+      kind: 'daily',
+      title: opts.title,
+      content: opts.content,
+      plainText,
+      mood: opts.mood,
+      energy: opts.energy ?? null,
+      tags: opts.tags,
+      deletedAt: null,
+      ...stamps(),
+    };
+    await db.entries.add(row);
+    void indexSearchDoc({
+      id: row.id,
+      type: 'entry',
+      spaceId: row.spaceId,
+      title: row.title,
+      plainText: row.plainText,
+      tags: row.tags,
+    });
+  await syncEntryLinks(row.id, row.spaceId, row.content);
+    return row;
   },
 };

@@ -212,7 +212,8 @@
   .prose-journal ol {
     @apply mb-2 list-decimal pl-5;
   }
-  .prose-journal blockquote {
+  .prose-journal blockquote,
+  .journal-blockquote {
     @apply mb-2 border-l-2 border-accent pl-3 text-tx-2;
   }
   .prose-journal pre {

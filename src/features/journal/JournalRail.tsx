@@ -1,22 +1,19 @@
 import { Link } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
 
-import { db } from '@/data/db';
-import { linksRepo } from '@/data/repos/links';
 import { useOnThisDayEntries } from '@/data/hooks';
 import type { Entry } from '@/data/types';
+import { formatWordCount, journalReadingMinutes } from '@/features/journal/format';
 import { useJournalStore } from '@/features/journal/journal-store';
+import { linkTypeIcon, useResolvedEntryLinks } from '@/features/journal/resolve-links';
 import { TipTapPreview } from '@/features/journal/TipTapPreview';
 import { cn } from '@/lib/cn';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/data/db';
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄'] as const;
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-function readingMin(words: number): number {
-  return Math.max(1, Math.round(words / 200));
 }
 
 type Props = {
@@ -41,24 +38,7 @@ export function JournalRail({
   const historyOpen = useJournalStore((s) => s.historyOpen);
   const setHistoryOpen = useJournalStore((s) => s.setHistoryOpen);
   const onThisDay = useOnThisDayEntries(spaceId) ?? [];
-
-  const backlinks = useLiveQuery(
-    () =>
-      entryId
-        ? db.links
-            .where('[toType+toId]')
-            .equals(['entry', entryId])
-            .toArray()
-        : [],
-    [entryId],
-    [],
-  );
-
-  const outlinks = useLiveQuery(
-    () => (entryId ? linksRepo.outlinks('entry', entryId) : []),
-    [entryId],
-    [],
-  );
+  const linkCards = useResolvedEntryLinks(entryId) ?? [];
 
   const snapshots = useLiveQuery(async () => {
     if (!entryId) return [];
@@ -68,6 +48,8 @@ export function JournalRail({
   }, [entryId], []);
 
   const words = entry ? wordCount(entry.plainText) : 0;
+  const linkedFrom = linkCards.filter((c) => c.direction === 'in');
+  const linkedTo = linkCards.filter((c) => c.direction === 'out');
 
   return (
     <aside className="flex min-h-0 w-full flex-col gap-4 overflow-auto p-3 text-sm">
@@ -81,6 +63,7 @@ export function JournalRail({
               <button
                 key={v}
                 type="button"
+                disabled={!entry && !entryId}
                 className={cn(
                   'h-9 flex-1 rounded-md bg-s2 text-base',
                   on ? 'bg-accent-m opacity-100 grayscale-0' : 'opacity-55 grayscale',
@@ -126,7 +109,9 @@ export function JournalRail({
       <section>
         <p className="mb-2 text-xs uppercase tracking-widest text-tx-3">Stats</p>
         <ul className="space-y-1 text-tx-2">
-          <li>{words} words · ~{readingMin(words)} min read</li>
+          <li>
+            {formatWordCount(words)} words · ~{journalReadingMinutes(words)} min read
+          </li>
           <li>{streak} day streak</li>
         </ul>
       </section>
@@ -149,18 +134,34 @@ export function JournalRail({
         )}
       </section>
 
-      {(backlinks.length > 0 || outlinks.length > 0) && (
+      {(linkedFrom.length > 0 || linkedTo.length > 0) && (
         <section>
-          <p className="mb-2 text-xs uppercase tracking-widest text-tx-3">Links</p>
-          <ul className="space-y-1 text-xs text-tx-2">
-            {outlinks.map((l) => (
-              <li key={l.id}>
-                → {l.toType} · {l.toId.slice(0, 6)}
-              </li>
-            ))}
-            {backlinks.map((l) => (
-              <li key={l.id}>
-                ← {l.fromType} · {l.fromId.slice(0, 6)}
+          <p className="mb-2 text-xs uppercase tracking-widest text-tx-3">Linked from</p>
+          <ul className="space-y-2">
+            {[...linkedFrom, ...linkedTo].slice(0, 12).map((c) => (
+              <li
+                key={c.linkId}
+                className={cn(
+                  'rounded-lg border border-line bg-s2 px-2.5 py-2',
+                  c.deleted && 'opacity-60',
+                )}
+              >
+                <Link to={c.href} className="flex items-start gap-2 hover:opacity-90">
+                  <span className="text-sm" aria-hidden>
+                    {linkTypeIcon(c.type)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-tx">
+                      {c.title}
+                      <span className="ml-1 text-xs font-normal uppercase text-tx-3">
+                        {c.direction === 'in' ? '←' : '→'}
+                      </span>
+                    </span>
+                    {c.snippet ? (
+                      <span className="mt-0.5 block truncate text-xs text-tx-3">{c.snippet}</span>
+                    ) : null}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
