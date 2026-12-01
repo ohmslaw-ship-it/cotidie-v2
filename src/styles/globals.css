@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Graphite fallback if theme boot is skipped — keeps UI visible */
+  --bg: #0f0e10;
+  --s1: #18171a;
+  --s2: #201f23;
+  --s3: #2b2a2f;
+  --line: #2a292e;
+  --sb: #141316;
+  --tx: #f1eff2;
+  --tx2: #a9a6ae;
+  --tx3: #6b6870;
+  --inv: #f3eef0;
+  --inv-tx: #1d1a1c;
+  --inv-tx2: #6b6469;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --ac: #f7768e;
+  --ac-h: #ff8fa3;
+  --ac-m: rgba(247, 118, 142, 0.15);
+  --ac-on: #2a0c12;
+  --ac-light: #f7768e;
+  --ac-dark: #f7768e;
+  --link: #f7768e;
+  --wash: 12.5%;
+  --d: 1;
+  --fs: 1;
+  --font: 'Onest';
+  --sans: 'Onest Variable', 'Onest', system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply box-border;
+  }
+
+  html {
+    font-size: calc(clamp(13px, calc(7.3px + 0.45vw), 19.5px) * var(--fs, 1));
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    @apply m-0 min-h-screen font-sans bg-bg text-tx;
+    font-family: var(--sans);
+    transition:
+      background-color 0.35s,
+      color 0.35s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:not(.motion-off) body {
+      transition-duration: 0.01ms;
+    }
+  }
+
+  html.motion-off *,
+  html.motion-off *::before,
+  html.motion-off *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html.motion-reduced *,
+  html.motion-reduced *::before,
+  html.motion-reduced *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

@@ -1,0 +1,115 @@
+import { Search } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { Dialog } from '@/components/ui';
+import { Kbd } from '@/components/ui/Kbd';
+import { useUiStore } from '@/app/ui-store';
+
+const COMMANDS = [
+  { label: 'Go to Today', path: '/today', group: 'Navigate' },
+  { label: 'Go to Journal', path: '/journal', group: 'Navigate' },
+  { label: 'Go to Projects', path: '/projects', group: 'Navigate' },
+  { label: 'Go to Notes', path: '/notes', group: 'Navigate' },
+  { label: 'Go to Graph', path: '/graph', group: 'Navigate' },
+  { label: 'Appearance settings', path: '/settings/appearance', group: 'Navigate' },
+  { label: 'Toggle theme preview (placeholder)', path: '/settings/appearance', group: 'Commands' },
+];
+
+export function CommandPalette() {
+  const open = useUiStore((s) => s.commandOpen);
+  const setOpen = useUiStore((s) => s.setCommandOpen);
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [sel, setSel] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const filtered = COMMANDS.filter((c) =>
+    c.label.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setSel(0);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  const run = (path: string) => {
+    setOpen(false);
+    void navigate(path);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSel((i) => Math.min(i + 1, Math.max(0, filtered.length - 1)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSel((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter' && filtered[sel]) {
+      e.preventDefault();
+      run(filtered[sel].path);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={() => setOpen(false)} title="Command palette">
+      <div className="border-b border-line">
+        <div className="flex items-center gap-2 px-5">
+          <Search className="size-4 text-tx-3" aria-hidden />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSel(0);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Search notes, people, commands, themes…"
+            className="w-full border-0 bg-transparent py-4 text-[1.15rem] text-tx outline-none"
+            autoComplete="off"
+          />
+        </div>
+      </div>
+      <ul className="max-h-[50vh] overflow-auto p-2" role="listbox">
+        {filtered.length === 0 ? (
+          <li className="px-3 py-4 text-tx-3">No matches</li>
+        ) : (
+          filtered.map((item, i) => (
+            <li key={item.path + item.label}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === sel}
+                className={
+                  i === sel
+                    ? 'flex w-full items-center gap-3 rounded-md bg-s3 px-3 py-2.5 text-left text-tx'
+                    : 'flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-tx-2 hover:bg-s2'
+                }
+                onClick={() => run(item.path)}
+              >
+                <span className="w-5 text-center text-tx-3">{item.group[0]}</span>
+                {item.label}
+                <span className="ml-auto font-mono text-[0.68rem] text-tx-3">{item.group}</span>
+              </button>
+            </li>
+          ))
+        )}
+      </ul>
+      <div className="flex gap-4 border-t border-line px-5 py-2.5 text-[0.7rem] text-tx-3">
+        <span>
+          <Kbd>↑</Kbd> <Kbd>↓</Kbd>
+        </span>
+        <span>
+          <Kbd>↵</Kbd> open
+        </span>
+        <span className="ml-auto">
+          <Kbd>⌘</Kbd>
+          <Kbd>K</Kbd>
+        </span>
+      </div>
+    </Dialog>
+  );
+}
