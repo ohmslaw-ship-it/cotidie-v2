@@ -56,6 +56,8 @@ export const entrySchema = z.object({
   mood: z.number().int().min(1).max(5).nullable(),
   energy: z.number().int().min(1).max(5).nullable(),
   tags: z.array(z.string()),
+  clientId: z.string().optional().default(''),
+  rev: z.number().int().nonnegative().optional().default(0),
   createdAt: z.string(),
   updatedAt: z.string(),
   deletedAt: z.string().nullable(),

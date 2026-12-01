@@ -279,16 +279,8 @@ export function useJournalStreak(spaceId: string | undefined) {
       .equals(spaceId)
       .filter((e) => e.kind === 'daily' && e.deletedAt == null)
       .toArray();
-    const dates = new Set(rows.map((e) => e.date));
-    let streak = 0;
-    const d = new Date();
-    for (;;) {
-      const ymd = todayYmd(d);
-      if (!dates.has(ymd)) break;
-      streak += 1;
-      d.setDate(d.getDate() - 1);
-    }
-    return streak;
+    const { journalStreakFromDates } = await import('./journal-streak');
+    return journalStreakFromDates(rows.map((e) => e.date));
   }, [spaceId]);
 }
 

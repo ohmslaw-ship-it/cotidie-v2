@@ -21,6 +21,10 @@ import { JournalImage } from './tiptap/journal-image';
 import { TaskMarkdownInput } from './tiptap/task-markdown';
 import { WikilinkExtension } from './tiptap/wikilink-extension';
 import { WikilinkSuggestionList, type WikilinkSuggestionListRef } from './tiptap/wikilink-suggestion';
+import {
+  createWikilinkSuggestion,
+  type WikilinkHit,
+} from './tiptap/wikilink-suggestion-extension';
 
 export type EditorBridge = {
   forceSave: () => void;
@@ -40,6 +44,8 @@ type Props = {
   bridgeRef?: React.MutableRefObject<EditorBridge | null>;
   focusMode?: boolean;
   typewriterScroll?: boolean;
+  wordMeta?: string;
+  onFocusChange?: (focused: boolean) => void;
 };
 
 type SlashItem = {
@@ -48,7 +54,7 @@ type SlashItem = {
   run: (ed: NonNullable<ReturnType<typeof useEditor>>) => void;
 };
 
-type WikiPopup = { q: string; from: number; to: number; top: number; left: number };
+type WikiPopup = { q: string; top: number; left: number; above: boolean };
 
 export function JournalEditor({
   spaceId,
@@ -60,14 +66,21 @@ export function JournalEditor({
   onBeforeNavigate,
   bridgeRef,
   focusMode,
+  wordMeta,
+  onFocusChange,
 }: Props) {
   const slashItems = useSlashItems();
   const fileRef = useRef<HTMLInputElement>(null);
   const wikiListRef = useRef<WikilinkSuggestionListRef>(null);
+  const slashListRef = useRef<HTMLUListElement>(null);
   const pendingSlashRef = useRef<SlashItem | null>(null);
-  const [slash, setSlash] = useState<{ q: string; top: number; left: number } | null>(null);
+  const wikiRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const [slash, setSlash] = useState<{ q: string; top: number; left: number; above: boolean } | null>(
+    null,
+  );
+  const [slashIndex, setSlashIndex] = useState(0);
   const [wiki, setWiki] = useState<WikiPopup | null>(null);
-  const [wikiHits, setWikiHits] = useState<{ id: string; type: string; title: string; snippet: string }[]>([]);
+  const [wikiHits, setWikiHits] = useState<WikilinkHit[]>([]);
   const [templates, setTemplates] = useState(DEFAULT_JOURNAL_TEMPLATES);
 
   useEffect(() => {
@@ -75,6 +88,45 @@ export function JournalEditor({
       if (t) setTemplates({ ...DEFAULT_JOURNAL_TEMPLATES, ...t });
     });
   }, []);
+
+  const wikiSuggestion = useMemo(
+    () =>
+      createWikilinkSuggestion({
+        spaceId,
+        onQuery: async (q) => {
+          const hits = await search(q, { spaceId, limit: 8 });
+          return hits.map((h) => ({
+            id: h.id,
+            type: h.type,
+            title: h.title,
+            snippet: h.snippet.slice(0, 80),
+          }));
+        },
+        onPick: () => {},
+        onStateChange: (st) => {
+          wikiRangeRef.current = st.range;
+          if (!st.active) {
+            setWiki(null);
+            setWikiHits([]);
+            return;
+          }
+          setWikiHits(st.items);
+          const view = editorRef.current?.view;
+          if (!view || !st.range) return;
+          const coords = view.coordsAtPos(st.range.to);
+          const above = coords.bottom > window.innerHeight - 240;
+          setWiki({
+            q: st.query,
+            top: above ? coords.top - 8 : coords.bottom,
+            left: coords.left,
+            above,
+          });
+        },
+      }),
+    [spaceId],
+  );
+
+  const editorRef = useRef<import('@tiptap/core').Editor | null>(null);
 
   const extensions = useMemo(
     () => [
@@ -91,10 +143,11 @@ export function JournalEditor({
       Placeholder.configure({ placeholder: 'What matters today?' }),
       Markdown.configure({ html: false, transformPastedText: true, transformCopiedText: true }),
       WikilinkExtension,
+      wikiSuggestion,
       Callout,
       JournalImage,
     ],
-    [],
+    [wikiSuggestion],
   );
 
   const editor = useEditor({
@@ -107,6 +160,29 @@ export function JournalEditor({
           'prose-journal min-h-[50vh] max-w-none outline-none focus:outline-none text-[0.95rem] leading-relaxed text-tx',
       },
       handleKeyDown: (_view, event) => {
+        if (slash) {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setSlashIndex((i) => i + 1);
+            return true;
+          }
+          if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setSlashIndex((i) => Math.max(0, i - 1));
+            return true;
+          }
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            const list = filteredSlashRef.current;
+            const item = list[Math.min(slashIndex, Math.max(0, list.length - 1))];
+            if (item) pickSlashRef.current?.(item);
+            return true;
+          }
+          if (event.key === 'Escape') {
+            setSlash(null);
+            return true;
+          }
+        }
         if (wiki && wikiListRef.current?.onKeyDown(event)) {
           event.preventDefault();
           return true;
@@ -140,9 +216,12 @@ export function JournalEditor({
       if (!transaction.docChanged) return;
       onDocChange(ed.getJSON());
       updateSlashMenu(ed);
-      updateWikiMenu(ed);
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   async function insertImageFile(
     view: NonNullable<ReturnType<typeof useEditor>>['view'],
@@ -176,33 +255,22 @@ export function JournalEditor({
       const q = textBefore.slice(slashIdx + 1);
       if (!q.includes(' ')) {
         const coords = ed.view.coordsAtPos(from);
-        setSlash({ q, top: coords.bottom, left: coords.left });
+        const above = coords.bottom > window.innerHeight - 320;
+        setSlashIndex(0);
+        setSlash({
+          q,
+          top: above ? coords.top - 8 : coords.bottom,
+          left: coords.left,
+          above,
+        });
         return;
       }
     }
     setSlash(null);
   }
 
-  function updateWikiMenu(ed: NonNullable<ReturnType<typeof useEditor>>) {
-    const { from } = ed.state.selection;
-    const $from = ed.state.doc.resolve(from);
-    const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc');
-    const match = textBefore.match(/\[\[([^\]]*)$/);
-    if (match) {
-      const q = match[1] ?? '';
-      const coords = ed.view.coordsAtPos(from);
-      const fromPos = from - match[0].length;
-      setWiki({ q, from: fromPos, to: from, top: coords.bottom, left: coords.left });
-      void search(q, { spaceId, limit: 8 }).then((hits) =>
-        setWikiHits(
-          hits.map((h) => ({ id: h.id, type: h.type, title: h.title, snippet: h.snippet.slice(0, 80) })),
-        ),
-      );
-    } else {
-      setWiki(null);
-      setWikiHits([]);
-    }
-  }
+  const filteredSlashRef = useRef<SlashItem[]>([]);
+  const pickSlashRef = useRef<(item: SlashItem) => void>(() => {});
 
   useEffect(() => {
     if (!editor) return;
@@ -214,22 +282,25 @@ export function JournalEditor({
   }, [editor, onBeforeNavigate]);
 
   useEffect(() => {
-    if (!editor) return;
-    editor.commands.setContent(content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, {
-      emitUpdate: false,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- remount via session key
-  }, [editor]);
-
-  useEffect(() => {
     editor?.setEditable(editable);
   }, [editable, editor]);
 
+  useEffect(() => {
+    const dom = editor?.view?.dom;
+    if (!dom) return;
+    const onFocus = () => onFocusChange?.(true);
+    const onBlur = () => onFocusChange?.(false);
+    dom.addEventListener('focusin', onFocus);
+    dom.addEventListener('focusout', onBlur);
+    return () => {
+      dom.removeEventListener('focusin', onFocus);
+      dom.removeEventListener('focusout', onBlur);
+    };
+  }, [editor, onFocusChange]);
+
   const pickWiki = useCallback(
     async (pick: { id: string; type: string; title: string } | { create: string }) => {
-      if (!editor || !wiki) return;
-      let label: string;
-      let attrs: Record<string, unknown>;
+      if (!editor) return;
       if ('create' in pick) {
         const note = await notesRepo.create({
           spaceId,
@@ -238,21 +309,17 @@ export function JournalEditor({
           tags: [],
           pinned: false,
         });
-        label = note.title;
-        attrs = { label, targetType: 'note', targetId: note.id };
+        const ext = editor.extensionManager.extensions.find((e) => e.name === 'wikilinkSuggestion');
+        const storage = ext?.storage as { pick?: (item: WikilinkHit) => void } | undefined;
+        storage?.pick?.({ id: note.id, type: 'note', title: note.title });
       } else {
-        label = pick.title;
-        attrs = { label, targetType: pick.type, targetId: pick.id };
+        const ext = editor.extensionManager.extensions.find((e) => e.name === 'wikilinkSuggestion');
+        const storage = ext?.storage as { pick?: (item: WikilinkHit) => void } | undefined;
+        storage?.pick?.(pick);
       }
-      editor
-        .chain()
-        .focus()
-        .deleteRange({ from: wiki.from, to: wiki.to })
-        .insertContent({ type: 'wikilink', attrs })
-        .run();
       setWiki(null);
     },
-    [editor, wiki, spaceId],
+    [editor, spaceId],
   );
 
   const pickSlash = useCallback(
@@ -292,6 +359,16 @@ export function JournalEditor({
     .concat(templateSlashItems(templates))
     .filter((it) => it.label.toLowerCase().includes((slash?.q ?? '').toLowerCase()));
 
+  filteredSlashRef.current = filteredSlash;
+  pickSlashRef.current = pickSlash;
+  const activeSlash = Math.min(slashIndex, Math.max(0, filteredSlash.length - 1));
+
+  useEffect(() => {
+    if (!slash) return;
+    const el = slashListRef.current?.querySelector(`[data-slash-idx="${activeSlash}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [activeSlash, slash]);
+
   return (
     <article className={cn('flex min-h-0 min-w-0 flex-col', focusMode && 'w-full')}>
       <input
@@ -311,19 +388,33 @@ export function JournalEditor({
         className="mb-2 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none"
         placeholder="Entry title"
         spellCheck
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={() => onFocusChange?.(false)}
       />
+      {wordMeta ? (
+        <p className="text-meta mb-3 font-mono text-[0.68rem] tracking-wide text-tx-3">{wordMeta}</p>
+      ) : null}
       <EditorContent editor={editor} className="min-h-0 flex-1" />
 
       {slash ? (
         <ul
-          className="fixed z-50 max-h-64 w-56 overflow-auto rounded-lg border border-line bg-s2 py-1 text-sm shadow-lg"
-          style={{ top: slash.top, left: slash.left }}
+          ref={slashListRef}
+          className="fixed z-50 max-h-[320px] w-56 overflow-y-auto rounded-lg border border-line bg-s2 py-1 text-sm shadow-lg"
+          style={{
+            top: slash.above ? undefined : slash.top,
+            bottom: slash.above ? window.innerHeight - slash.top : undefined,
+            left: slash.left,
+          }}
         >
-          {filteredSlash.map((it) => (
+          {filteredSlash.map((it, idx) => (
             <li key={it.id}>
               <button
                 type="button"
-                className="w-full px-3 py-1.5 text-left hover:bg-s3"
+                data-slash-idx={idx}
+                className={cn(
+                  'w-full px-3 py-1.5 text-left hover:bg-s3',
+                  idx === activeSlash && 'bg-s3',
+                )}
                 onClick={() => pickSlash(it)}
               >
                 {it.label}
@@ -334,7 +425,14 @@ export function JournalEditor({
       ) : null}
 
       {wiki ? (
-        <div className="fixed z-50" style={{ top: wiki.top, left: wiki.left }}>
+        <div
+          className="fixed z-50"
+          style={{
+            top: wiki.above ? undefined : wiki.top,
+            bottom: wiki.above ? window.innerHeight - wiki.top : undefined,
+            left: wiki.left,
+          }}
+        >
           <WikilinkSuggestionList
             ref={wikiListRef}
             items={wikiHits}

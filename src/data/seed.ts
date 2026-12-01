@@ -5,7 +5,7 @@ import { richJournalDoc, tipTapDocFromBlocks, heading, inlineFromMarkdownish } f
 import type { Entry, Habit, HabitLog, Link, Note, Project, Space, Tag, Task } from './types';
 import { clearAllData } from './backup';
 import { rebuildSearchIndex } from './search';
-import { BODY_TASKS, JOBS_TASKS, LIFE_TASKS, dayTasksForSpace } from './seed-task-pool';
+import { BODY_TASKS, JOBS_TASKS, LIFE_TASKS } from './seed-task-pool';
 
 type SpaceKey = 'life' | 'jobs' | 'body';
 
@@ -298,8 +298,9 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
 
   for (let i = 0; i < opts.days; i++) {
     const date = addDays(start, i);
+    const recent = i >= opts.days - 45;
     for (const spaceId of spaceIds) {
-      if (Math.random() < 0.1) continue;
+      if (!recent && Math.random() < 0.08) continue;
       const key = spaceKeyForId(spaceId, spaceMap);
       const pack = JOURNAL_BY_SPACE[key];
       const pick = (i * 17 + spaceId.charCodeAt(0) + date.charCodeAt(8)) % 997;
@@ -355,6 +356,8 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
         mood: MOODS[i % MOODS.length] ?? 3,
         energy: (MOODS[i % MOODS.length] ?? 3) > 3 ? 4 : 3,
         tags: [tags[i % tags.length]!.name],
+        clientId: '',
+        rev: 0,
         deletedAt: null,
         ...stampPair(),
       });
@@ -379,6 +382,8 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       mood: key === 'life' ? 4 : 3,
       energy: key === 'life' ? 4 : 3,
       tags: [tags[0]!.name],
+      clientId: '',
+      rev: 0,
       deletedAt: null,
       ...stampPair(),
     });
@@ -401,19 +406,45 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     jobs: JOBS_TASKS,
     body: BODY_TASKS,
   };
+  const usedTitlesBySpace = new Map<string, Set<string>>();
+  for (const spaceId of spaceIds) usedTitlesBySpace.set(spaceId, new Set());
   const timesUsedByDay = new Map<string, Set<string>>();
+  const pickUniqueTitle = (spaceId: string, pool: string[], seed: string): string => {
+    const used = usedTitlesBySpace.get(spaceId)!;
+    let h = 0;
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    for (let k = 0; k < pool.length; k++) {
+      const title = pool[(h + k) % pool.length]!;
+      if (!used.has(title)) {
+        used.add(title);
+        return title;
+      }
+    }
+    const base = pool[h % pool.length]!;
+    let n = 2;
+    let fallback = `${base} · extra`;
+    while (used.has(fallback)) {
+      fallback = `${base} · extra ${n++}`;
+    }
+    used.add(fallback);
+    return fallback;
+  };
   let order = 0;
-  for (let dayOffset = 0; dayOffset < opts.days && order < 120; dayOffset++) {
+  for (let dayOffset = 0; dayOffset < opts.days && order < 200; dayOffset++) {
     const due = addDays(start, dayOffset);
+    if (due === today) continue;
     for (const spaceId of spaceIds) {
       const key = spaceKeyForId(spaceId, spaceMap);
       const pool = poolByKey[key];
       const dayKey = `${spaceId}:${due}`;
-      const titles = dayTasksForSpace(pool, dayKey, 2, dayOffset);
-      for (let ti = 0; ti < titles.length && order < 120; ti++) {
+      const titles = [
+        pickUniqueTitle(spaceId, pool, dayKey),
+        pickUniqueTitle(spaceId, pool, `${dayKey}:b`),
+      ];
+      for (let ti = 0; ti < titles.length && order < 200; ti++) {
         const title = titles[ti]!;
-        const status = statuses[order % statuses.length]!;
-        let dueTime: string | null = due === today ? times[order % times.length]! : null;
+        const status = statuses[(order + ti) % statuses.length]!;
+        let dueTime: string | null = due === today ? times[(order + ti) % times.length]! : null;
         if (dueTime) {
           let usedTimes = timesUsedByDay.get(dayKey);
           if (!usedTimes) {
@@ -450,6 +481,45 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
         });
         order += 1;
       }
+    }
+  }
+
+  const todayTimes = ['07:00', '10:00', '12:30', '14:00', '16:00', '18:30', '21:30'] as const;
+  for (const spaceId of spaceIds) {
+    const key = spaceKeyForId(spaceId, spaceMap);
+    const pool = poolByKey[key];
+    const dayKey = `${spaceId}:${today}`;
+    let usedTimes = timesUsedByDay.get(dayKey);
+    if (!usedTimes) {
+      usedTimes = new Set();
+      timesUsedByDay.set(dayKey, usedTimes);
+    }
+    const todayCount = 5 + (spaceId.charCodeAt(0) % 4);
+    for (let i = 0; i < todayCount; i++) {
+      const title = pickUniqueTitle(spaceId, pool, `${dayKey}:today:${i}`);
+      const done = i < 2;
+      const status = done ? 'done' : i === 2 ? 'doing' : 'todo';
+      let dueTime = todayTimes[(i + order) % todayTimes.length]!;
+      while (usedTimes.has(dueTime) && usedTimes.size < todayTimes.length) {
+        dueTime = todayTimes[(i + usedTimes.size) % todayTimes.length]!;
+      }
+      if (!usedTimes.has(dueTime)) usedTimes.add(dueTime);
+      tasks.push({
+        id: newId(),
+        spaceId,
+        title,
+        notes: 'Sample task due today.',
+        status,
+        priority: i % 4,
+        dueDate: today,
+        dueTime,
+        doneAt: done ? nowIso() : null,
+        projectId: i % 3 === 0 ? projects[i % projects.length]!.id : null,
+        order: order++,
+        tags: i % 5 === 0 ? [tags[1]!.name] : [],
+        deletedAt: null,
+        ...stampPair(),
+      });
     }
   }
 
@@ -531,6 +601,8 @@ async function generateStressData(): Promise<void> {
           mood: (i % 5) + 1,
           energy: null,
           tags: i % 3 === 0 ? ['stress'] : [],
+          clientId: '',
+          rev: 0,
           deletedAt: null,
           ...stamp,
         });

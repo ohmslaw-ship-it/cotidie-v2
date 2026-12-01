@@ -28,6 +28,16 @@ const updateSchema = entrySchema
 
 const dailySaveLocks = new Map<string, Promise<Entry | null>>();
 
+export type EntryWriteMeta = { clientId: string };
+
+function bumpEntryWrite(row: Entry, clientId: string): Pick<Entry, 'clientId' | 'rev' | 'updatedAt'> {
+  return {
+    clientId,
+    rev: (row.rev ?? 0) + 1,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export const entriesRepo = {
   async create(input: z.input<typeof createSchema>): Promise<Entry> {
     const data = createSchema.parse(input);
@@ -68,7 +78,11 @@ export const entriesRepo = {
     return row;
   },
 
-  async update(id: string, patch: z.input<typeof updateSchema>): Promise<Entry> {
+  async update(
+    id: string,
+    patch: z.input<typeof updateSchema>,
+    meta?: EntryWriteMeta,
+  ): Promise<Entry> {
     const existing = await db.entries.get(id);
     if (!existing) throw new Error(`Entry not found: ${id}`);
     const parsed = updateSchema.parse(patch);
@@ -83,7 +97,9 @@ export const entriesRepo = {
       ...parsed,
       content: content as Entry['content'],
       plainText,
-      ...touch(),
+      ...(meta
+        ? bumpEntryWrite(existing, meta.clientId)
+        : touch()),
     };
     await db.entries.put(row);
   if (row.deletedAt == null && (parsed.content !== undefined || parsed.title !== undefined)) {
@@ -177,10 +193,11 @@ export const entriesRepo = {
       energy: number | null;
       tags: string[];
     },
+    meta?: EntryWriteMeta,
   ): Promise<Entry | null> {
     const lockKey = `${spaceId}:${date}`;
     const prev = dailySaveLocks.get(lockKey) ?? Promise.resolve(null);
-    const result = prev.then(() => this.saveDailySessionLocked(spaceId, date, opts));
+    const result = prev.then(() => this.saveDailySessionLocked(spaceId, date, opts, meta));
     dailySaveLocks.set(lockKey, result);
     return result;
   },
@@ -196,6 +213,7 @@ export const entriesRepo = {
       energy: number | null;
       tags: string[];
     },
+    meta?: EntryWriteMeta,
   ): Promise<Entry | null> {
     const substantive = hasSubstantiveContent(opts.content, opts.title);
     if (!opts.entryId && !substantive) {
@@ -215,13 +233,17 @@ export const entriesRepo = {
     }
 
     if (existing) {
-      return this.update(existing.id, {
-        title: opts.title,
-        content: opts.content,
-        mood: opts.mood ?? existing.mood,
-        energy: opts.energy ?? existing.energy,
-        tags: opts.tags,
-      });
+      return this.update(
+        existing.id,
+        {
+          title: opts.title,
+          content: opts.content,
+          mood: opts.mood ?? existing.mood,
+          energy: opts.energy ?? existing.energy,
+          tags: opts.tags,
+        },
+        meta,
+      );
     }
 
     if (!substantive) return null;
@@ -240,6 +262,8 @@ export const entriesRepo = {
       energy: opts.energy ?? null,
       tags: opts.tags,
       deletedAt: null,
+      clientId: meta?.clientId ?? '',
+      rev: 1,
       ...stamps(),
     };
     await db.entries.add(row);

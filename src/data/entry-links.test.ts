@@ -51,6 +51,8 @@ describe('syncEntryLinks', () => {
       mood: null,
       energy: null,
       tags: [],
+      clientId: '',
+      rev: 0,
       createdAt: nowIso(),
       updatedAt: nowIso(),
       deletedAt: null,

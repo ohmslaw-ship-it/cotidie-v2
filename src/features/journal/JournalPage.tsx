@@ -1,5 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { useUiStore } from '@/app/ui-store';
@@ -13,10 +22,18 @@ import { entriesRepo } from '@/data/repos/entries';
 import { snapshotsRepo } from '@/data/repos/snapshots';
 import type { Entry } from '@/data/types';
 import { JournalCalendar } from '@/features/journal/JournalCalendar';
+import { JournalConflictBar } from '@/features/journal/JournalConflictBar';
 import { JournalEntryList } from '@/features/journal/JournalEntryList';
 import { JournalRail } from '@/features/journal/JournalRail';
 import { formatWordCount, journalReadingMinutes } from '@/features/journal/format';
 import { JOURNAL_PROMPTS } from '@/features/journal/journal-prompts';
+import {
+  isOwnWrite,
+  shouldAutoApplyRemote,
+  shouldIgnoreLiveQueryUpdate,
+  shouldOfferConflictUi,
+} from '@/features/journal/journal-remote-sync';
+import { buildSaveTarget, type JournalSaveTarget } from '@/features/journal/save-target';
 import {
   buildSessionKey,
   monthFromYmd,
@@ -27,6 +44,7 @@ import { useJournalStore } from '@/features/journal/journal-store';
 import type { EditorBridge } from '@/features/journal/JournalEditor';
 import type { SavePayload } from '@/features/journal/useJournalAutosave';
 import { useDebouncedSave, AUTOSAVE_MS } from '@/features/journal/useJournalAutosave';
+import { getTabClientId } from '@/lib/tab-client';
 import { cn } from '@/lib/cn';
 
 const JournalEditor = lazy(() =>
@@ -51,20 +69,14 @@ function wordCount(content: unknown, title: string): number {
   return docPlainText(content, title).trim().split(/\s+/).filter(Boolean).length;
 }
 
-type SaveTarget = {
-  sessionKey: string;
-  spaceId: string;
-  date: string;
-  freeId?: string;
-  entryId: string | null;
-};
+const JOURNAL_BC = 'cotidie-journal';
 
 export function JournalPage() {
   const { date: dateParam, entryId: freeId } = useParams<{ date?: string; entryId?: string }>();
   const navigate = useNavigate();
   const spaceId = useUiStore((s) => s.spaceId);
-  const showToast = useUiStore((s) => s.showToast);
   const space = useSpace(spaceId);
+  const clientId = useMemo(() => getTabClientId(), []);
 
   const focusMode = useJournalStore((s) => s.focusMode);
   const typewriterScroll = useJournalStore((s) => s.typewriterScroll);
@@ -95,13 +107,14 @@ export function JournalPage() {
 
   const liveEntry = useLiveQuery(async () => {
     if (!spaceId) return undefined;
-    if (freeId) return db.entries.get(freeId);
+    if (freeId) return (await db.entries.get(freeId)) ?? null;
     if (!targetDate) return undefined;
-    return db.entries
+    const row = await db.entries
       .where('[spaceId+date]')
       .equals([spaceId, targetDate])
       .filter((e) => e.kind === 'daily' && e.deletedAt == null)
       .first();
+    return row ?? null;
   }, [spaceId, targetDate, freeId]);
 
   const allEntries = useEntries(spaceId) ?? [];
@@ -118,7 +131,13 @@ export function JournalPage() {
     energy: null,
     tags: [],
   });
-  const saveTargetRef = useRef<SaveTarget | null>(null);
+  const saveTargetRef = useRef<JournalSaveTarget | null>(null);
+  const lastSavedRev = useRef(0);
+  const dirtyRef = useRef(false);
+  const editorFocusedRef = useRef(false);
+  const prevSessionKey = useRef(sessionKey);
+  const bcRef = useRef<BroadcastChannel | null>(null);
+  const [remoteConflict, setRemoteConflict] = useState<Entry | null>(null);
 
   const selectedDate = targetDate ?? liveEntry?.date ?? todayYmd();
   const [browseMonth, setBrowseMonth] = useState<Date | null>(null);
@@ -127,49 +146,123 @@ export function JournalPage() {
     setBrowseMonth(null);
   }, [selectedDate]);
 
-  const syncPayloadRef = useCallback((state: JournalEditorState) => {
-    payloadRef.current = {
-      title: state.title,
-      content: state.content,
-      mood: state.mood,
-      energy: state.energy,
-      tags: state.tags,
-    };
-    saveTargetRef.current = spaceId
-      ? {
-          sessionKey,
-          spaceId,
-          date: selectedDate,
-          freeId,
-          entryId: state.entryId,
-        }
-      : null;
-  }, [spaceId, sessionKey, selectedDate, freeId]);
+  const bindSaveTarget = useCallback(
+    (entryId: string | null) => {
+      if (!spaceId || !sessionKey) {
+        saveTargetRef.current = null;
+        return;
+      }
+      saveTargetRef.current = buildSaveTarget(sessionKey, spaceId, {
+        date: selectedDate,
+        freeId,
+        entryId,
+      });
+    },
+    [spaceId, sessionKey, selectedDate, freeId],
+  );
 
   useEffect(() => {
-    syncPayloadRef(editorState);
-  }, [editorState, syncPayloadRef]);
+    payloadRef.current = {
+      title: editorState.title,
+      content: editorState.content,
+      mood: editorState.mood,
+      energy: editorState.energy,
+      tags: editorState.tags,
+    };
+  }, [editorState]);
+
+  useLayoutEffect(() => {
+    if (!sessionKey || prevSessionKey.current === sessionKey) return;
+    const oldTarget = saveTargetRef.current;
+    const oldPayload = { ...payloadRef.current };
+  void (async () => {
+      if (oldTarget && oldTarget.sessionKey === prevSessionKey.current) {
+        await persistTargetRef.current?.(oldTarget, oldPayload);
+      }
+    })();
+    prevSessionKey.current = sessionKey;
+    loadedSession.current = null;
+    typing.current = false;
+    dirtyRef.current = false;
+    setRemoteConflict(null);
+    setEditorState(stateFromEntry(null));
+    bindSaveTarget(null);
+    setSaveStatus('idle');
+  }, [sessionKey, bindSaveTarget, setSaveStatus]);
 
   useEffect(() => {
     if (!spaceId || !sessionKey || liveEntry === undefined) return;
     if (loadedSession.current === sessionKey) return;
+    if (
+      liveEntry &&
+      !freeId &&
+      targetDate &&
+      (liveEntry.spaceId !== spaceId || liveEntry.date !== targetDate)
+    ) {
+      return;
+    }
+    if (freeId && liveEntry && liveEntry.id !== freeId) return;
     const next = stateFromEntry(liveEntry ?? null);
     loadedSession.current = sessionKey;
     typing.current = false;
+    dirtyRef.current = false;
+    lastSavedRev.current = liveEntry?.rev ?? 0;
     setEditorState(next);
+    bindSaveTarget(next.entryId);
     setSaveStatus('idle');
-  }, [liveEntry, sessionKey, spaceId, setSaveStatus]);
+  }, [liveEntry, sessionKey, spaceId, setSaveStatus, bindSaveTarget, freeId, targetDate]);
 
   useEffect(() => {
-    if (!liveEntry?.updatedAt || !editorState.loadedAt || typing.current) return;
-    if (liveEntry.updatedAt > editorState.loadedAt && loadedSession.current === sessionKey) {
-      showToast('Entry updated in another tab — loaded latest version.');
-      setEditorState(stateFromEntry(liveEntry));
+    if (!liveEntry || liveEntry === undefined || loadedSession.current !== sessionKey) return;
+    const local = {
+      clientId,
+      lastSavedRev: lastSavedRev.current,
+      dirty: dirtyRef.current,
+      editorFocused: editorFocusedRef.current,
+    };
+    if (shouldIgnoreLiveQueryUpdate(liveEntry, local)) {
+      if (isOwnWrite(liveEntry, local) && (liveEntry.rev ?? 0) > lastSavedRev.current) {
+        lastSavedRev.current = liveEntry.rev ?? 0;
+        setEditorState((s) =>
+          s.entryId === liveEntry.id || !s.entryId
+            ? { ...s, entryId: liveEntry.id, loadedAt: liveEntry.updatedAt }
+            : s,
+        );
+      }
+      return;
     }
-  }, [liveEntry, editorState.loadedAt, sessionKey, showToast]);
+    if (shouldAutoApplyRemote(liveEntry, local)) {
+      setEditorState(stateFromEntry(liveEntry));
+      lastSavedRev.current = liveEntry.rev ?? 0;
+      setRemoteConflict(null);
+      return;
+    }
+    if (shouldOfferConflictUi(liveEntry, local)) {
+      setRemoteConflict(liveEntry);
+    }
+  }, [liveEntry, sessionKey, clientId]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(JOURNAL_BC);
+    bcRef.current = ch;
+    ch.onmessage = (ev) => {
+      const data = ev.data as { type?: string; clientId?: string; entryId?: string } | null;
+      if (data?.type !== 'entry-updated' || data.clientId === clientId) return;
+      if (data.entryId && editorState.entryId && data.entryId !== editorState.entryId) return;
+    };
+    return () => {
+      ch.close();
+      bcRef.current = null;
+    };
+  }, [clientId, editorState.entryId]);
+
+  const persistTargetRef = useRef<
+    (target: JournalSaveTarget, payload: SavePayload) => Promise<Entry | null>
+  >(async () => null);
 
   const persistTarget = useCallback(
-    async (target: SaveTarget, payload: SavePayload) => {
+    async (target: JournalSaveTarget, payload: SavePayload) => {
       if (!target.spaceId) return null;
       const substantive = hasSubstantiveContent(payload.content, payload.title);
       const moodOrMeta = payload.mood != null || payload.energy != null;
@@ -180,13 +273,17 @@ export function JournalPage() {
         if (target.entryId || substantive || moodOrMeta) {
           setSaveStatus('saving');
           try {
-            const row = await entriesRepo.update(id, {
-              title: payload.title,
-              content: payload.content as Entry['content'],
-              mood: payload.mood,
-              energy: payload.energy,
-              tags: payload.tags,
-            });
+            const row = await entriesRepo.update(
+              id,
+              {
+                title: payload.title,
+                content: payload.content as Entry['content'],
+                mood: payload.mood,
+                energy: payload.energy,
+                tags: payload.tags,
+              },
+              { clientId },
+            );
             void snapshotsRepo.maybeSnapshot(row.id, payload.title, payload.content);
             setSaveStatus('saved', new Date().toISOString());
             return row;
@@ -203,16 +300,27 @@ export function JournalPage() {
 
       setSaveStatus('saving');
       try {
-        const row = await entriesRepo.saveDailySession(target.spaceId, target.date, {
-          entryId: target.entryId,
-          title: payload.title,
-          content: payload.content as Entry['content'],
-          mood: payload.mood,
-          energy: payload.energy,
-          tags: payload.tags,
-        });
+        const row = await entriesRepo.saveDailySession(
+          target.spaceId,
+          target.date,
+          {
+            entryId: target.entryId,
+            title: payload.title,
+            content: payload.content as Entry['content'],
+            mood: payload.mood,
+            energy: payload.energy,
+            tags: payload.tags,
+          },
+          { clientId },
+        );
         if (row) {
           void snapshotsRepo.maybeSnapshot(row.id, payload.title, payload.content);
+          bcRef.current?.postMessage({
+            type: 'entry-updated',
+            entryId: row.id,
+            clientId,
+            rev: row.rev,
+          });
           setSaveStatus('saved', new Date().toISOString());
         } else {
           setSaveStatus('idle');
@@ -224,22 +332,27 @@ export function JournalPage() {
         return null;
       }
     },
-    [liveEntry, setSaveStatus],
+    [liveEntry, setSaveStatus, clientId],
   );
+
+  persistTargetRef.current = persistTarget;
 
   const persist = useCallback(async () => {
     const target = saveTargetRef.current;
-    if (!target) return;
+    if (!target || target.sessionKey !== sessionKey) return;
     const payload = payloadRef.current;
     const row = await persistTarget(target, payload);
     if (row && loadedSession.current === target.sessionKey) {
+      lastSavedRev.current = row.rev ?? lastSavedRev.current;
+      dirtyRef.current = false;
+      bindSaveTarget(row.id);
       setEditorState((s) => ({
         ...s,
         entryId: row.id,
         loadedAt: row.updatedAt,
       }));
     }
-  }, [persistTarget]);
+  }, [persistTarget, sessionKey, bindSaveTarget]);
 
   const { schedule, flush } = useDebouncedSave(persist, AUTOSAVE_MS);
 
@@ -253,26 +366,23 @@ export function JournalPage() {
         tags: patch?.tags ?? editorState.tags,
       };
       payloadRef.current = merged;
+      bindSaveTarget(editorState.entryId);
       const target = saveTargetRef.current;
-      if (!target) return;
+      if (!target || target.sessionKey !== sessionKey) return;
       const substantive = hasSubstantiveContent(merged.content, merged.title);
       if (!target.entryId && !substantive) {
         if (patch?.mood !== undefined || patch?.energy !== undefined) return;
         return;
       }
       typing.current = true;
+      dirtyRef.current = true;
       schedule(merged);
       window.setTimeout(() => {
         typing.current = false;
       }, AUTOSAVE_MS + 100);
     },
-    [schedule, editorState],
+    [schedule, editorState, sessionKey, bindSaveTarget],
   );
-
-  useEffect(() => {
-    if (!sessionKey) return;
-    void flush();
-  }, [sessionKey, flush]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -317,9 +427,7 @@ export function JournalPage() {
     <div
       className={cn(
         'grid h-full min-h-0 w-full gap-3',
-        focusMode
-          ? 'grid-cols-1'
-          : 'max-lg:grid-cols-1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_17.5rem]',
+        focusMode ? 'grid-cols-1' : 'max-lg:grid-cols-1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_17.5rem]',
       )}
     >
       {!focusMode ? (
@@ -345,7 +453,7 @@ export function JournalPage() {
         </aside>
       ) : null}
 
-      <main className="relative flex min-h-0 min-w-0 flex-col overflow-auto rounded-xl bg-s1 lg:col-span-1">
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-xl bg-s1">
         <div className="mx-auto flex w-full min-h-0 max-w-[72ch] flex-1 flex-col px-4 py-4">
           <header className="mb-2 flex flex-wrap items-center gap-3 text-sm text-tx-3">
             <span className="rounded-full bg-s2 px-2 py-0.5 text-xs">✎ Journal</span>
@@ -386,10 +494,17 @@ export function JournalPage() {
             </div>
           ) : null}
 
-          <p className="text-meta mb-3 font-mono text-[0.68rem] tracking-wide text-tx-3">
-            {formatWordCount(words)} WORDS · ~{journalReadingMinutes(words)} MIN READ
-            {editorState.mood ? ` · 🙂 ${editorState.mood}/5` : ''}
-          </p>
+          {remoteConflict ? (
+            <JournalConflictBar
+              onLoadRemote={() => {
+                setEditorState(stateFromEntry(remoteConflict));
+                lastSavedRev.current = remoteConflict.rev ?? 0;
+                dirtyRef.current = false;
+                setRemoteConflict(null);
+              }}
+              onKeepMine={() => setRemoteConflict(null)}
+            />
+          ) : null}
 
           <Suspense fallback={<p className="text-tx-3">Loading editor…</p>}>
             <JournalEditor
@@ -398,7 +513,11 @@ export function JournalPage() {
               spaceId={spaceId}
               title={editorState.title}
               content={editorState.content}
+              wordMeta={`${formatWordCount(words)} · ~${journalReadingMinutes(words)} min read`}
               editable
+              onFocusChange={(focused) => {
+                editorFocusedRef.current = focused;
+              }}
               onTitleChange={(t) => {
                 setEditorState((s) => ({ ...s, title: t }));
                 queueSave({ title: t });
@@ -421,24 +540,28 @@ export function JournalPage() {
         <div className="min-h-0 w-[17.5rem] shrink-0 overflow-hidden rounded-xl bg-s1 max-lg:max-h-80 max-lg:w-full">
           <JournalRail
             entry={
-              liveEntry ??
-              (editorState.entryId
-                ? ({
-                    id: editorState.entryId,
-                    spaceId,
-                    date: selectedDate,
-                    kind: freeId ? 'free' : 'daily',
-                    title: editorState.title,
-                    content: editorState.content as Entry['content'],
-                    plainText: docPlainText(editorState.content, editorState.title),
-                    mood: editorState.mood,
-                    energy: editorState.energy,
-                    tags: editorState.tags,
-                    createdAt: '',
-                    updatedAt: '',
-                    deletedAt: null,
-                  } satisfies Entry)
-                : null)
+              liveEntry === undefined
+                ? null
+                : liveEntry ??
+                  (editorState.entryId
+                    ? ({
+                        id: editorState.entryId,
+                        spaceId,
+                        date: selectedDate,
+                        kind: freeId ? 'free' : 'daily',
+                        title: editorState.title,
+                        content: editorState.content as Entry['content'],
+                        plainText: docPlainText(editorState.content, editorState.title),
+                        mood: editorState.mood,
+                        energy: editorState.energy,
+                        tags: editorState.tags,
+                        createdAt: '',
+                        updatedAt: '',
+                        deletedAt: null,
+                        clientId: '',
+                        rev: 0,
+                      } satisfies Entry)
+                    : null)
             }
             entryId={editorState.entryId ?? undefined}
             spaceId={spaceId}

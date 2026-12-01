@@ -17,7 +17,7 @@ import type {
 } from './types';
 
 export const DB_NAME = 'cotidie';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export type CotidieTables = {
   spaces: EntityTable<Space, 'id'>;
@@ -91,6 +91,33 @@ export class CotidieDB extends Dexie {
           if (row.energy === undefined) {
             await tx.table('entries').update(row.id, { energy: null });
           }
+        }
+      });
+    this.version(3)
+      .stores({
+        spaces: 'id, name, order, createdAt, archivedAt',
+        entries:
+          'id, spaceId, date, kind, mood, [spaceId+date], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        notes: 'id, spaceId, pinned, [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        tasks:
+          'id, spaceId, status, priority, dueDate, projectId, order, [spaceId+status], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        projects: 'id, spaceId, status, [spaceId+updatedAt], deletedAt, updatedAt',
+        habits: 'id, spaceId, archivedAt, updatedAt',
+        habitLogs: 'id, habitId, date, &[habitId+date]',
+        links: 'id, [fromType+fromId], [toType+toId], createdAt',
+        tags: 'id, &name, createdAt',
+        boardItems: 'id, boardId, refType, refId, updatedAt',
+        settings: 'key',
+        assets: 'id, createdAt, mime',
+        entrySnapshots: 'id, entryId, createdAt, [entryId+createdAt]',
+      })
+      .upgrade(async (tx) => {
+        const entries = await tx.table('entries').toArray();
+        for (const row of entries) {
+          const patch: { rev?: number; clientId?: string } = {};
+          if (row.rev === undefined) patch.rev = 0;
+          if (row.clientId === undefined) patch.clientId = '';
+          if (Object.keys(patch).length) await tx.table('entries').update(row.id, patch);
         }
       });
   }

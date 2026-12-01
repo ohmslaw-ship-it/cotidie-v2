@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { db } from '@/data/db';
+import { isEditableTarget, isProseMirrorRoot } from '@/lib/editing-target';
 
 import { useUiStore } from './ui-store';
 
@@ -14,6 +15,9 @@ export function useGlobalShortcuts(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const meta = e.metaKey || e.ctrlKey;
+      const alt = e.altKey;
+      const typing = !meta && !alt && (isEditableTarget(e.target) || isProseMirrorRoot(e.target));
+      if (typing) return;
       if (meta && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen(true);
