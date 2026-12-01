@@ -74,6 +74,7 @@ describe('repos', () => {
       title: 'One',
       content: null,
       mood: 3,
+      energy: null,
       tags: [],
     });
     await expect(
@@ -84,6 +85,7 @@ describe('repos', () => {
         title: 'Two',
         content: null,
         mood: 2,
+        energy: null,
         tags: [],
       }),
     ).rejects.toThrow();

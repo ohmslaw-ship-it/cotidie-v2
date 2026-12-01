@@ -1,4 +1,6 @@
+export { assetsRepo } from './assets';
 export { boardItemsRepo } from './boardItems';
+export { snapshotsRepo } from './snapshots';
 export { entriesRepo } from './entries';
 export { habitLogsRepo } from './habitLogs';
 export { habitsRepo } from './habits';

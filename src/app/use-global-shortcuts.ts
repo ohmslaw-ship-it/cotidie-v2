@@ -41,6 +41,16 @@ export function useGlobalShortcuts(): void {
           });
         return;
       }
+      if ((e.ctrlKey || meta) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        void navigate('/journal');
+        return;
+      }
+      if (meta && e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        void navigate('/today');
+        return;
+      }
       if (meta && ['1', '2', '3'].includes(e.key)) {
         e.preventDefault();
         const idx = Number(e.key) - 1;

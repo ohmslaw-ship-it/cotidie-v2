@@ -27,6 +27,12 @@ export const tagsRepo = {
     return db.tags.where('name').equals(name.trim().toLowerCase()).first();
   },
 
+  async ensure(name: string): Promise<Tag> {
+  const row = await this.getByName(name);
+  if (row) return row;
+  return this.create({ name: name.trim().toLowerCase(), color: '#8a8790' });
+  },
+
   async list(): Promise<Tag[]> {
     return db.tags.orderBy('name').toArray();
   },

@@ -22,4 +22,13 @@ describe('backup', () => {
     await importDatabase(backup);
     expect(await db.spaces.count()).toBe(2);
   });
+
+  it('accepts schema v1 backups', async () => {
+    await spacesRepo.create({ name: 'Legacy', icon: '☼', color: '#6b9fff', order: 0 });
+    const backup = await exportDatabase();
+    const v1 = { ...backup, backupSchemaVersion: 1 } as unknown as typeof backup;
+    await clearAllData();
+    await importDatabase(v1);
+    expect(await db.spaces.count()).toBe(1);
+  });
 });

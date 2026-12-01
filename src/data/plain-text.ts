@@ -10,6 +10,11 @@ export function tiptapToPlainText(content: unknown): string {
     content?: unknown[];
   };
 
+  if (node.type === 'wikilink') {
+    const label = (node as { attrs?: { label?: string } }).attrs?.label;
+    return typeof label === 'string' ? label : '';
+  }
+
   if (node.type === 'text' && typeof node.text === 'string') {
     return node.text;
   }

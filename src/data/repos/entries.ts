@@ -4,7 +4,10 @@ import { db } from '../db';
 import { docPlainText } from '../plain-text';
 import type { Entry } from '../types';
 import { entryKindSchema, entrySchema, tipTapJsonSchema } from '../types';
+import { syncEntryLinks } from '../entry-links';
+import { extractHashTagsFromDoc } from '../tiptap-doc';
 import { indexSearchDoc, removeSearchDoc } from '../search';
+import { tagsRepo } from './tags';
 import { activeOnly, makeId, onFirstWrite, stamps, touch } from './helpers';
 
 const createSchema = entrySchema
@@ -46,6 +49,7 @@ export const entriesRepo = {
       content: (data.content ?? null) as Entry['content'],
       ...stamps(),
       ...data,
+      energy: data.energy ?? null,
       kind: data.kind ?? entryKindSchema.parse('daily'),
     };
 
@@ -79,6 +83,19 @@ export const entriesRepo = {
       ...touch(),
     };
     await db.entries.put(row);
+  if (row.deletedAt == null && (parsed.content !== undefined || parsed.title !== undefined)) {
+    const mergedTags = new Set(row.tags);
+    for (const t of extractHashTagsFromDoc(content)) {
+      mergedTags.add(t);
+      void tagsRepo.ensure(t);
+    }
+    if (mergedTags.size !== row.tags.length || [...mergedTags].some((t, i) => row.tags[i] !== t)) {
+      const tags = [...mergedTags];
+      row.tags = tags;
+      await db.entries.update(id, { tags });
+    }
+    await syncEntryLinks(id, row.spaceId, content);
+  }
     if (row.deletedAt == null) {
       void indexSearchDoc({
         id: row.id,

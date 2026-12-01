@@ -1,6 +1,7 @@
 import { db } from './db';
 import { newId, nowIso, todayYmd } from './ids';
 import { docPlainText } from './plain-text';
+import { richJournalDoc, tipTapDocFromBlocks, heading, inlineFromMarkdownish } from './tiptap-doc';
 import type { Entry, Habit, HabitLog, Link, Note, Project, Space, Tag, Task } from './types';
 import { clearAllData } from './backup';
 import { rebuildSearchIndex } from './search';
@@ -302,7 +303,42 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       if (date !== today && Math.random() < 0.35) {
         body = body.split('\n\n')[0] ?? body;
       }
-      const content = body.includes('\n\n') ? tipTapDoc(body.split('\n\n')) : tipTapParagraph(body);
+      let content: Entry['content'];
+      if (date === today && spaceId === lifeId && i === opts.days - 1) {
+        content = richJournalDoc('Slow Sunday, sharp morning', [
+          {
+            paragraphs: [
+              'Woke before the alarm. Poha with chai, then [[Inspired — Marty Cagan]] for twenty minutes.',
+            ],
+            todos: [
+              { text: 'Send Razorpay APM application', checked: false },
+              { text: 'Walk at Pashan lake', checked: false },
+            ],
+            quote: 'Lead with the user, not the funnel. — Aditi',
+          },
+          {
+            heading: 'Body',
+            bullets: ['Bench 62.5 kg × 3×6', 'Hit 6.2k steps before dinner'],
+          },
+        ]);
+      } else if (i % 7 === 0) {
+        content = tipTapDocFromBlocks([
+          heading(2, title),
+          { type: 'paragraph', content: inlineFromMarkdownish(body.split('\n\n')[0] ?? body) },
+          {
+            type: 'taskList',
+            content: [
+              {
+                type: 'taskItem',
+                attrs: { checked: i % 2 === 0 },
+                content: [{ type: 'paragraph', content: [ { type: 'text', text: 'Review priorities' } ] }],
+              },
+            ],
+          },
+        ]);
+      } else {
+        content = body.includes('\n\n') ? tipTapDoc(body.split('\n\n')) : tipTapParagraph(body);
+      }
       entries.push({
         id: newId(),
         spaceId,
@@ -312,6 +348,7 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
         content,
         plainText: docPlainText(content, title),
         mood: MOODS[i % MOODS.length] ?? 3,
+        energy: (MOODS[i % MOODS.length] ?? 3) > 3 ? 4 : 3,
         tags: [tags[i % tags.length]!.name],
         deletedAt: null,
         ...stampPair(),
@@ -335,6 +372,7 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       content,
       plainText: docPlainText(content, title),
       mood: key === 'life' ? 4 : 3,
+      energy: key === 'life' ? 4 : 3,
       tags: [tags[0]!.name],
       deletedAt: null,
       ...stampPair(),
@@ -367,12 +405,15 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       used = new Set();
       titlesUsedByDay.set(dayKey, used);
     }
-    let title = pool[t % pool.length]!;
-    let suffix = 1;
-    while (used.has(title)) {
-      title = `${pool[(t + suffix) % pool.length]!} · ${suffix + 1}`;
-      suffix += 1;
+    let pick = t % pool.length;
+    let title = pool[pick]!;
+    let attempts = 0;
+    while (used.has(title) && attempts < pool.length) {
+      pick = (pick + 1) % pool.length;
+      title = pool[pick]!;
+      attempts += 1;
     }
+    if (used.has(title)) title = `${title} #${t}`;
     used.add(title);
     const noteHint =
       key === 'jobs'
@@ -474,6 +515,7 @@ async function generateStressData(): Promise<void> {
           content,
           plainText: docPlainText(content, title),
           mood: (i % 5) + 1,
+          energy: null,
           tags: i % 3 === 0 ? ['stress'] : [],
           deletedAt: null,
           ...stamp,

@@ -54,6 +54,7 @@ export const entrySchema = z.object({
   content: tipTapJsonSchema,
   plainText: z.string(),
   mood: z.number().int().min(1).max(5).nullable(),
+  energy: z.number().int().min(1).max(5).nullable(),
   tags: z.array(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -180,4 +181,29 @@ export type Setting = z.infer<typeof settingSchema>;
 
 export type SearchableType = 'entry' | 'note' | 'task' | 'project';
 
-export const BACKUP_SCHEMA_VERSION = 1;
+export const assetSchema = z.object({
+  id: z.string(),
+  mime: z.string(),
+  w: z.number().int().positive().nullable(),
+  h: z.number().int().positive().nullable(),
+  createdAt: z.string(),
+});
+
+export type AssetMeta = z.infer<typeof assetSchema>;
+
+export type AssetRecord = AssetMeta & { blob: Blob };
+
+export const entrySnapshotSchema = z.object({
+  id: z.string(),
+  entryId: z.string(),
+  title: z.string(),
+  content: tipTapJsonSchema,
+  createdAt: z.string(),
+});
+
+export type EntrySnapshot = z.infer<typeof entrySnapshotSchema>;
+
+export const BACKUP_SCHEMA_VERSION = 2;
+
+/** Serialized asset row for backup JSON (blob as base64). */
+export type AssetBackupRow = AssetMeta & { dataBase64: string };

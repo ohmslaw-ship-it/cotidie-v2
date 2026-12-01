@@ -20,4 +20,17 @@ describe('plain-text', () => {
   it('falls back to title when empty', () => {
     expect(docPlainText(null, 'Title only')).toBe('Title only');
   });
+
+  it('reads wikilink labels', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'wikilink', attrs: { label: 'Note title' } }],
+        },
+      ],
+    };
+    expect(docPlainText(doc)).toBe('Note title');
+  });
 });

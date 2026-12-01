@@ -1,8 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 
 import type {
+  AssetRecord,
   BoardItem,
   Entry,
+  EntrySnapshot,
   Habit,
   HabitLog,
   Link,
@@ -15,7 +17,7 @@ import type {
 } from './types';
 
 export const DB_NAME = 'cotidie';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export type CotidieTables = {
   spaces: EntityTable<Space, 'id'>;
@@ -29,6 +31,8 @@ export type CotidieTables = {
   tags: EntityTable<Tag, 'id'>;
   boardItems: EntityTable<BoardItem, 'id'>;
   settings: EntityTable<Setting, 'key'>;
+  assets: EntityTable<AssetRecord, 'id'>;
+  entrySnapshots: EntityTable<EntrySnapshot, 'id'>;
 };
 
 export class CotidieDB extends Dexie {
@@ -43,10 +47,12 @@ export class CotidieDB extends Dexie {
   tags!: EntityTable<Tag, 'id'>;
   boardItems!: EntityTable<BoardItem, 'id'>;
   settings!: EntityTable<Setting, 'key'>;
+  assets!: EntityTable<AssetRecord, 'id'>;
+  entrySnapshots!: EntityTable<EntrySnapshot, 'id'>;
 
   constructor() {
     super(DB_NAME);
-    this.version(DB_VERSION).stores({
+    this.version(1).stores({
       spaces: 'id, name, order, createdAt, archivedAt',
       entries:
         'id, spaceId, date, kind, mood, [spaceId+date], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
@@ -61,6 +67,32 @@ export class CotidieDB extends Dexie {
       boardItems: 'id, boardId, refType, refId, updatedAt',
       settings: 'key',
     });
+    this.version(DB_VERSION)
+      .stores({
+        spaces: 'id, name, order, createdAt, archivedAt',
+        entries:
+          'id, spaceId, date, kind, mood, [spaceId+date], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        notes: 'id, spaceId, pinned, [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        tasks:
+          'id, spaceId, status, priority, dueDate, projectId, order, [spaceId+status], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        projects: 'id, spaceId, status, [spaceId+updatedAt], deletedAt, updatedAt',
+        habits: 'id, spaceId, archivedAt, updatedAt',
+        habitLogs: 'id, habitId, date, &[habitId+date]',
+        links: 'id, [fromType+fromId], [toType+toId], createdAt',
+        tags: 'id, &name, createdAt',
+        boardItems: 'id, boardId, refType, refId, updatedAt',
+        settings: 'key',
+        assets: 'id, createdAt, mime',
+        entrySnapshots: 'id, entryId, createdAt, [entryId+createdAt]',
+      })
+      .upgrade(async (tx) => {
+        const entries = await tx.table('entries').toArray();
+        for (const row of entries) {
+          if (row.energy === undefined) {
+            await tx.table('entries').update(row.id, { energy: null });
+          }
+        }
+      });
   }
 }
 
@@ -78,4 +110,6 @@ export const TABLE_NAMES = [
   'tags',
   'boardItems',
   'settings',
+  'assets',
+  'entrySnapshots',
 ] as const;

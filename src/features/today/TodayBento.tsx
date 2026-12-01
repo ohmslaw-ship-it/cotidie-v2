@@ -17,6 +17,7 @@ import {
 } from '@/data/hooks';
 import { tasksRepo } from '@/data/repos/tasks';
 import type { Task } from '@/data/types';
+import { TipTapPreview } from '@/features/journal/TipTapPreview';
 
 const MOODS = ['😞', '😕', '😐', '🙂', '😄'] as const;
 
@@ -30,6 +31,7 @@ function firstParagraphs(text: string, max = 280): string {
   const chunk = trimmed.slice(0, max);
   return chunk + (trimmed.length > max ? '…' : '');
 }
+
 
 function formatClock(d = new Date()): string {
   return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -129,7 +131,7 @@ export function TodayBento() {
   if (nextIdx < 0 && upNext.length) nextIdx = 0;
 
   const journalWords = todayEntry ? wordCount(todayEntry.plainText) : 0;
-  const journalBody = todayEntry ? firstParagraphs(todayEntry.plainText) : '';
+  const journalContent = todayEntry?.content;
   const journalTitle = todayEntry?.title?.trim() || null;
   const mood = todayEntry?.mood ?? null;
 
@@ -149,7 +151,7 @@ export function TodayBento() {
         header="Journal · today"
         headerEnd={
           todayEntry ? (
-            <Link to={`/journal/${todayEntry.id}`} className="text-inherit hover:opacity-80">
+            <Link to="/journal" className="text-inherit hover:opacity-80">
               {journalWords} words · open ↗
             </Link>
           ) : undefined
@@ -158,10 +160,8 @@ export function TodayBento() {
         {todayEntry ? (
           <>
             <p className="text-tile-lead mb-[0.7rem]">{journalTitle ?? 'Today'}</p>
-            {journalBody ? (
-              <div className="text-tile-body min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(#000_78%,transparent)]">
-                <p className="mb-2 whitespace-pre-wrap">{journalBody}</p>
-              </div>
+            {journalContent ? (
+              <TipTapPreview content={journalContent} clamp className="min-h-0 flex-1" />
             ) : null}
             <div className="mt-auto flex gap-1.5 pt-2.5">
               {MOODS.map((m, i) => (
