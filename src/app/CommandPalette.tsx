@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Dialog } from '@/components/ui';
 import { Kbd } from '@/components/ui/Kbd';
 import { useUiStore } from '@/app/ui-store';
+import { pathForHit, search, type SearchHit } from '@/data/search';
 
 const COMMANDS = [
   { label: 'Go to Today', path: '/today', group: 'Navigate' },
@@ -13,44 +14,65 @@ const COMMANDS = [
   { label: 'Go to Notes', path: '/notes', group: 'Navigate' },
   { label: 'Go to Graph', path: '/graph', group: 'Navigate' },
   { label: 'Appearance settings', path: '/settings/appearance', group: 'Navigate' },
-  { label: 'Toggle theme preview (placeholder)', path: '/settings/appearance', group: 'Commands' },
+  { label: 'Data settings', path: '/settings/data', group: 'Navigate' },
 ];
+
+type Row =
+  | { kind: 'cmd'; label: string; path: string; group: string }
+  | { kind: 'hit'; hit: SearchHit };
 
 export function CommandPalette() {
   const open = useUiStore((s) => s.commandOpen);
+  const spaceId = useUiStore((s) => s.spaceId);
   const setOpen = useUiStore((s) => s.setCommandOpen);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<SearchHit[]>([]);
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filtered = COMMANDS.filter((c) =>
-    c.label.toLowerCase().includes(query.toLowerCase()),
-  );
+  const cmdFiltered = COMMANDS.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()));
+  const rows: Row[] = [
+    ...hits.map((hit) => ({ kind: 'hit' as const, hit })),
+    ...cmdFiltered.map((c) => ({ kind: 'cmd' as const, ...c })),
+  ];
 
   useEffect(() => {
     if (open) {
       setQuery('');
+      setHits([]);
       setSel(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
 
-  const run = (path: string) => {
+  useEffect(() => {
+    if (!open || query.trim().length < 2) {
+      setHits([]);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      void search(query, { spaceId: spaceId || undefined, limit: 12 }).then(setHits);
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [query, open, spaceId]);
+
+  const runRow = (row: Row) => {
     setOpen(false);
-    void navigate(path);
+    if (row.kind === 'cmd') void navigate(row.path);
+    else void navigate(pathForHit(row.hit));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSel((i) => Math.min(i + 1, Math.max(0, filtered.length - 1)));
+      setSel((i) => Math.min(i + 1, Math.max(0, rows.length - 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSel((i) => Math.max(0, i - 1));
-    } else if (e.key === 'Enter' && filtered[sel]) {
+    } else if (e.key === 'Enter' && rows[sel]) {
       e.preventDefault();
-      run(filtered[sel].path);
+      runRow(rows[sel]);
     }
   };
 
@@ -67,18 +89,18 @@ export function CommandPalette() {
               setSel(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search notes, people, commands, themes…"
+            placeholder="Search notes, tasks, commands…"
             className="w-full border-0 bg-transparent py-4 text-[1.15rem] text-tx outline-none"
             autoComplete="off"
           />
         </div>
       </div>
       <ul className="max-h-[50vh] overflow-auto p-2" role="listbox">
-        {filtered.length === 0 ? (
+        {rows.length === 0 ? (
           <li className="px-3 py-4 text-tx-3">No matches</li>
         ) : (
-          filtered.map((item, i) => (
-            <li key={item.path + item.label}>
+          rows.map((row, i) => (
+            <li key={row.kind === 'hit' ? row.hit.id : row.path + row.label}>
               <button
                 type="button"
                 role="option"
@@ -88,11 +110,17 @@ export function CommandPalette() {
                     ? 'flex w-full items-center gap-3 rounded-md bg-s3 px-3 py-2.5 text-left text-tx'
                     : 'flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-tx-2 hover:bg-s2'
                 }
-                onClick={() => run(item.path)}
+                onClick={() => runRow(row)}
               >
-                <span className="w-5 text-center text-tx-3">{item.group[0]}</span>
-                {item.label}
-                <span className="ml-auto font-mono text-[0.68rem] text-tx-3">{item.group}</span>
+                <span className="w-5 text-center text-tx-3">
+                  {row.kind === 'hit' ? row.hit.type[0]?.toUpperCase() : row.group[0]}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {row.kind === 'hit' ? row.hit.title : row.label}
+                </span>
+                <span className="ml-auto max-w-[40%] truncate font-mono text-[0.68rem] text-tx-3">
+                  {row.kind === 'hit' ? row.hit.snippet : row.group}
+                </span>
               </button>
             </li>
           ))

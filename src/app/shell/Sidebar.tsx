@@ -4,21 +4,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Kbd, Slider } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
-import {
-  PINNED_BY_SPACE,
-  SPACES,
-  TODAY_BY_SPACE,
-  type SpaceId,
-} from '@/features/spaces/data';
+import { useNotes, useSpaces, useTodayTasks } from '@/data/hooks';
 import { useThemeStore } from '@/theme/store';
 
 const FAVS = [
   { icon: '✎', label: 'Journal', path: '/journal' },
   { icon: '⚭', label: 'Graph', path: '/graph' },
   { icon: '◇', label: 'Board', path: '/today' },
-  { icon: '◆', label: 'Razorpay', path: '/notes' },
+  { icon: '◆', label: 'Projects', path: '/projects' },
   { icon: '❏', label: 'Notes', path: '/notes' },
-  { icon: '◐', label: 'Theme', path: '/settings/appearance', dot: true },
+  { icon: '◐', label: 'Data', path: '/settings/data', dot: true },
 ];
 
 export function Sidebar({
@@ -40,6 +35,12 @@ export function Sidebar({
   const patchSettings = useThemeStore((s) => s.patchSettings);
   const navigate = useNavigate();
 
+  const spaces = useSpaces() ?? [];
+  const spaceIds = spaces.map((s) => s.id);
+  const notes = useNotes(spaceId) ?? [];
+  const pinned = notes.filter((n) => n.pinned).slice(0, 8);
+  const todayTasks = useTodayTasks(spaceId);
+
   const afterNav = () => onNavigate?.();
 
   if (collapsed) {
@@ -56,9 +57,6 @@ export function Sidebar({
       </aside>
     );
   }
-
-  const pinned = PINNED_BY_SPACE[spaceId as SpaceId];
-  const today = TODAY_BY_SPACE[spaceId as SpaceId];
 
   return (
     <aside
@@ -127,38 +125,51 @@ export function Sidebar({
         <span>Pinned</span>
       </div>
       <ul className="flex min-h-0 flex-col gap-0.5 overflow-auto [scrollbar-width:none]">
-        {pinned.map((item) => (
-          <li
-            key={item.label}
-            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]"
-          >
-            <span className="w-5 shrink-0 text-center">{item.icon}</span>
-            <span className="truncate">{item.label}</span>
-          </li>
-        ))}
+        {pinned.length === 0 ? (
+          <li className="px-2.5 py-2 text-[0.8rem] text-tx-3">No pinned notes yet</li>
+        ) : (
+          pinned.map((item) => (
+            <li key={item.id}>
+              <Link
+                to={`/notes/${item.id}`}
+                onClick={afterNav}
+                className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]"
+              >
+                <span className="w-5 shrink-0 text-center">❖</span>
+                <span className="truncate">{item.title}</span>
+              </Link>
+            </li>
+          ))
+        )}
       </ul>
 
       <div className="flex items-center justify-between px-2 text-[0.7rem] uppercase tracking-[0.08em] text-tx-3">
         <span>Today</span>
-        <button type="button" className="normal-case tracking-normal text-tx-3">
-          ↓ Clear
-        </button>
+        <span className="font-mono normal-case tracking-normal text-tx-3">
+          {todayTasks.length} tasks
+        </span>
       </div>
       <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto [scrollbar-width:none]">
-        {today.map((item) => (
-          <li
-            key={item.label}
-            className={
-              item.active
-                ? 'flex items-center gap-2.5 rounded-md bg-tx/[0.13] px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx'
-                : 'flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]'
-            }
-          >
-            <span className="w-5 shrink-0 text-center">{item.icon}</span>
-            <span className="truncate">{item.label}</span>
-            <span className="ml-auto font-mono text-[0.68rem] text-tx-3">{item.meta}</span>
-          </li>
-        ))}
+        {todayTasks.length === 0 ? (
+          <li className="px-2.5 py-2 text-[0.8rem] text-tx-3">Nothing due today</li>
+        ) : (
+          todayTasks.slice(0, 12).map((item, i) => (
+            <li
+              key={item.id}
+              className={
+                i === 0
+                  ? 'flex items-center gap-2.5 rounded-md bg-tx/[0.13] px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx'
+                  : 'flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]'
+              }
+            >
+              <span className="w-5 shrink-0 text-center">{item.status === 'doing' ? '▶' : '◷'}</span>
+              <span className="truncate">{item.title}</span>
+              <span className="ml-auto font-mono text-[0.68rem] text-tx-3">
+                {item.dueTime ?? 'today'}
+              </span>
+            </li>
+          ))
+        )}
       </ul>
 
       <div className="mt-auto flex flex-col gap-2.5">
@@ -179,12 +190,12 @@ export function Sidebar({
           <span>{wash}</span>
         </div>
         <div className="flex items-center justify-center gap-1 px-1 py-0.5">
-          {SPACES.map((sp, j) => (
+          {spaces.map((sp, j) => (
             <button
               key={sp.id}
               type="button"
               onClick={() => {
-                setSpace(j);
+                setSpace(j, spaceIds);
                 void navigate('/today');
                 afterNav();
               }}

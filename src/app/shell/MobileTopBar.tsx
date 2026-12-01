@@ -2,13 +2,14 @@ import { Menu, Search, Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { useUiStore } from '@/app/ui-store';
-import { SPACES } from '@/features/spaces/data';
+import { useSpace } from '@/data/hooks';
 
 export function MobileTopBar() {
   const spaceId = useUiStore((s) => s.spaceId);
   const setDrawerOpen = useUiStore((s) => s.setMobileDrawerOpen);
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
-  const space = SPACES.find((s) => s.id === spaceId) ?? SPACES[0]!;
+  const spaceRow = useSpace(spaceId);
+  const space = spaceRow ?? { name: 'Life', icon: '☼' };
 
   return (
     <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-bg px-0.5 py-2.5 md:hidden">

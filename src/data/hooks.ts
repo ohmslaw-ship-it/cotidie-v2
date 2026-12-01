@@ -1,0 +1,161 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+
+import { db } from './db';
+import { todayYmd } from './ids';
+import type { LinkEntityType, Task, TaskStatus } from './types';
+
+export function useSpaces() {
+  return useLiveQuery(
+    () => db.spaces.filter((s) => s.archivedAt == null).sortBy('order'),
+    [],
+    [],
+  );
+}
+
+export function useSpace(id: string | undefined) {
+  return useLiveQuery(() => (id ? db.spaces.get(id) : undefined), [id]);
+}
+
+export function useTodayEntry(spaceId: string | undefined) {
+  const today = todayYmd();
+  return useLiveQuery(
+    () =>
+      spaceId
+        ? db.entries
+            .where('[spaceId+date]')
+            .equals([spaceId, today])
+            .filter((e) => e.kind === 'daily' && e.deletedAt == null)
+            .first()
+        : undefined,
+    [spaceId, today],
+  );
+}
+
+export function useEntries(
+  spaceId: string | undefined,
+  range?: { from?: string; to?: string },
+) {
+  return useLiveQuery(async () => {
+    if (!spaceId) return [];
+    let rows = await db.entries.where('spaceId').equals(spaceId).toArray();
+    rows = rows.filter((e) => e.deletedAt == null);
+    if (range?.from) rows = rows.filter((e) => e.date >= range.from!);
+    if (range?.to) rows = rows.filter((e) => e.date <= range.to!);
+    rows.sort((a, b) => b.date.localeCompare(a.date));
+    return rows;
+  }, [spaceId, range?.from, range?.to]);
+}
+
+export function useNotes(spaceId: string | undefined) {
+  return useLiveQuery(async () => {
+    if (!spaceId) return [];
+    const rows = await db.notes
+      .where('[spaceId+updatedAt]')
+      .between([spaceId, ''], [spaceId, '\uffff'])
+      .reverse()
+      .toArray();
+    return rows.filter((n) => n.deletedAt == null);
+  }, [spaceId]);
+}
+
+export function useTasks(
+  spaceId: string | undefined,
+  filters?: { status?: TaskStatus; due?: 'today' | 'overdue' | 'any' },
+) {
+  const today = todayYmd();
+  return useLiveQuery(
+    async () => {
+      if (!spaceId) return [] as Task[];
+      let rows: Task[];
+      if (filters?.status) {
+        rows = await db.tasks
+          .where('[spaceId+status]')
+          .equals([spaceId, filters.status])
+          .toArray();
+      } else {
+        rows = await db.tasks.where('spaceId').equals(spaceId).toArray();
+      }
+      rows = rows.filter((t) => t.deletedAt == null);
+      if (filters?.due === 'today') {
+        rows = rows.filter((t) => t.dueDate === today && t.status !== 'done');
+      } else if (filters?.due === 'overdue') {
+        rows = rows.filter((t) => t.dueDate && t.dueDate < today && t.status !== 'done');
+      }
+      rows.sort((a, b) => a.order - b.order);
+      return rows;
+    },
+    [spaceId, filters?.status, filters?.due, today],
+    [] as Task[],
+  );
+}
+
+export function useTodayTasks(spaceId: string | undefined) {
+  return useTasks(spaceId, { due: 'today' }) ?? [];
+}
+
+export function useHabits(spaceId: string | undefined) {
+  return useLiveQuery(async () => {
+    if (!spaceId) return [];
+    const rows = await db.habits.where('spaceId').equals(spaceId).toArray();
+    return rows.filter((h) => h.archivedAt == null);
+  }, [spaceId]);
+}
+
+export function useHabitLogs(habitId: string | undefined, range?: { from?: string; to?: string }) {
+  return useLiveQuery(async () => {
+    if (!habitId) return [];
+    let rows = await db.habitLogs.where('habitId').equals(habitId).toArray();
+    if (range?.from) rows = rows.filter((r) => r.date >= range.from!);
+    if (range?.to) rows = rows.filter((r) => r.date <= range.to!);
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+    return rows;
+  }, [habitId, range?.from, range?.to]);
+}
+
+export function useBacklinks(type: LinkEntityType | undefined, id: string | undefined) {
+  return useLiveQuery(
+    () => (type && id ? db.links.where('[toType+toId]').equals([type, id]).toArray() : []),
+    [type, id],
+    [],
+  );
+}
+
+export function useJournalStreak(spaceId: string | undefined) {
+  return useLiveQuery(async () => {
+    if (!spaceId) return 0;
+    const rows = await db.entries
+      .where('spaceId')
+      .equals(spaceId)
+      .filter((e) => e.kind === 'daily' && e.deletedAt == null)
+      .toArray();
+    const dates = new Set(rows.map((e) => e.date));
+    let streak = 0;
+    const d = new Date();
+    for (;;) {
+      const ymd = todayYmd(d);
+      if (!dates.has(ymd)) break;
+      streak += 1;
+      d.setDate(d.getDate() - 1);
+    }
+    return streak;
+  }, [spaceId]);
+}
+
+export function useHabitsDoneToday(spaceId: string | undefined) {
+  const today = todayYmd();
+  return useLiveQuery(async () => {
+    if (!spaceId) return { done: 0, total: 0 };
+    const habits = await db.habits
+      .where('spaceId')
+      .equals(spaceId)
+      .filter((h) => h.archivedAt == null)
+      .toArray();
+    if (!habits.length) return { done: 0, total: 0 };
+    let done = 0;
+    for (const h of habits) {
+      const log = await db.habitLogs.where('[habitId+date]').equals([h.id, today]).first();
+      if (log && log.value >= h.target) done += 1;
+    }
+    return { done, total: habits.length };
+  }, [spaceId, today]);
+}

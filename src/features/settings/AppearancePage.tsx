@@ -108,11 +108,17 @@ export function AppearancePage() {
         >
           <span>◐</span> Appearance
         </Link>
-        {['General', 'Spaces', 'Shortcuts', 'Graph & boards', 'Sync & data'].map((n) => (
+        <Link
+          to="/settings/data"
+          className="flex gap-2 rounded-md px-3 py-2 text-[0.84rem] text-tx-2 hover:bg-s2"
+        >
+          <span className="opacity-50">⚙</span> Data
+        </Link>
+        {['General', 'Spaces', 'Shortcuts', 'Graph & boards'].map((n) => (
           <button
             key={n}
             type="button"
-            onClick={() => showToast('Only Appearance is wired in Phase 1')}
+            onClick={() => showToast(`${n} settings come in a later phase`)}
             className="flex gap-2 rounded-md px-3 py-2 text-left text-[0.84rem] text-tx-2 hover:bg-s2"
           >
             <span className="opacity-50">⚙</span> {n}

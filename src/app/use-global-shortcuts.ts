@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { db } from '@/data/db';
+
 import { useUiStore } from './ui-store';
 
 export function useGlobalShortcuts(): void {
@@ -19,18 +21,39 @@ export function useGlobalShortcuts(): void {
       }
       if (e.key === ']') {
         e.preventDefault();
-        nextSpace();
+        void db.spaces
+          .orderBy('order')
+          .toArray()
+          .then((spaces) => {
+            const ids = spaces.filter((s) => !s.archivedAt).map((s) => s.id);
+            nextSpace(ids);
+          });
         return;
       }
       if (e.key === '[') {
         e.preventDefault();
-        prevSpace();
+        void db.spaces
+          .orderBy('order')
+          .toArray()
+          .then((spaces) => {
+            const ids = spaces.filter((s) => !s.archivedAt).map((s) => s.id);
+            prevSpace(ids);
+          });
+        return;
       }
       if (meta && ['1', '2', '3'].includes(e.key)) {
         e.preventDefault();
         const idx = Number(e.key) - 1;
-        useUiStore.getState().setSpace(idx);
-        void navigate('/today');
+        void db.spaces
+          .orderBy('order')
+          .toArray()
+          .then((spaces) => {
+            const ids = spaces.filter((s) => !s.archivedAt).map((s) => s.id);
+            if (ids[idx]) {
+              useUiStore.getState().setSpace(idx, ids);
+              void navigate('/today');
+            }
+          });
       }
     };
     window.addEventListener('keydown', onKey);

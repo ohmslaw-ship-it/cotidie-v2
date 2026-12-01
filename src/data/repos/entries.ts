@@ -1,0 +1,144 @@
+import { z } from 'zod';
+
+import { db } from '../db';
+import { docPlainText } from '../plain-text';
+import type { Entry } from '../types';
+import { entryKindSchema, entrySchema, tipTapJsonSchema } from '../types';
+import { indexSearchDoc, removeSearchDoc } from '../search';
+import { activeOnly, makeId, onFirstWrite, stamps, touch } from './helpers';
+
+const createSchema = entrySchema
+  .omit({
+    id: true,
+    plainText: true,
+    createdAt: true,
+    updatedAt: true,
+    deletedAt: true,
+  })
+  .extend({ content: tipTapJsonSchema.optional() });
+
+const updateSchema = entrySchema
+  .partial()
+  .omit({ id: true, createdAt: true, plainText: true })
+  .strict();
+
+export const entriesRepo = {
+  async create(input: z.input<typeof createSchema>): Promise<Entry> {
+    const data = createSchema.parse(input);
+    await onFirstWrite();
+
+    if (data.kind === 'daily') {
+      const dup = await db.entries
+        .where('[spaceId+date]')
+        .equals([data.spaceId, data.date])
+        .filter((e) => e.kind === 'daily' && e.deletedAt == null)
+        .first();
+      if (dup) {
+        throw new Error(`Daily entry already exists for ${data.date} in this space`);
+      }
+    }
+
+    const plainText = docPlainText(data.content, data.title);
+    const row: Entry = {
+      id: makeId(),
+      plainText,
+      deletedAt: null,
+      content: (data.content ?? null) as Entry['content'],
+      ...stamps(),
+      ...data,
+      kind: data.kind ?? entryKindSchema.parse('daily'),
+    };
+
+    await db.entries.add(row);
+    void indexSearchDoc({
+      id: row.id,
+      type: 'entry',
+      spaceId: row.spaceId,
+      title: row.title,
+      plainText: row.plainText,
+      tags: row.tags,
+    });
+    return row;
+  },
+
+  async update(id: string, patch: z.input<typeof updateSchema>): Promise<Entry> {
+    const existing = await db.entries.get(id);
+    if (!existing) throw new Error(`Entry not found: ${id}`);
+    const parsed = updateSchema.parse(patch);
+    const content = parsed.content !== undefined ? parsed.content : existing.content;
+    const title = parsed.title ?? existing.title;
+    const plainText =
+      parsed.content !== undefined || parsed.title !== undefined
+        ? docPlainText(content, title)
+        : existing.plainText;
+    const row: Entry = {
+      ...existing,
+      ...parsed,
+      content: content as Entry['content'],
+      plainText,
+      ...touch(),
+    };
+    await db.entries.put(row);
+    if (row.deletedAt == null) {
+      void indexSearchDoc({
+        id: row.id,
+        type: 'entry',
+        spaceId: row.spaceId,
+        title: row.title,
+        plainText: row.plainText,
+        tags: row.tags,
+      });
+    } else {
+      void removeSearchDoc(row.id);
+    }
+    return row;
+  },
+
+  async get(id: string): Promise<Entry | undefined> {
+    return db.entries.get(id);
+  },
+
+  async getDaily(spaceId: string, date: string): Promise<Entry | undefined> {
+    return db.entries
+      .where('[spaceId+date]')
+      .equals([spaceId, date])
+      .filter((e) => e.kind === 'daily' && e.deletedAt == null)
+      .first();
+  },
+
+  async list(opts: {
+    spaceId: string;
+    from?: string;
+    to?: string;
+    includeDeleted?: boolean;
+  }): Promise<Entry[]> {
+    let rows = await db.entries.where('spaceId').equals(opts.spaceId).toArray();
+    if (opts.from) rows = rows.filter((e) => e.date >= opts.from!);
+    if (opts.to) rows = rows.filter((e) => e.date <= opts.to!);
+    rows = activeOnly(rows, opts.includeDeleted);
+    rows.sort((a, b) => (a.date === b.date ? b.updatedAt.localeCompare(a.updatedAt) : b.date.localeCompare(a.date)));
+    return rows;
+  },
+
+  async softDelete(id: string): Promise<void> {
+    await this.update(id, { deletedAt: new Date().toISOString() });
+  },
+
+  async restore(id: string): Promise<Entry> {
+    const row = await this.update(id, { deletedAt: null });
+    void indexSearchDoc({
+      id: row.id,
+      type: 'entry',
+      spaceId: row.spaceId,
+      title: row.title,
+      plainText: row.plainText,
+      tags: row.tags,
+    });
+    return row;
+  },
+
+  async hardDelete(id: string): Promise<void> {
+    await db.entries.delete(id);
+    void removeSearchDoc(id);
+  },
+};

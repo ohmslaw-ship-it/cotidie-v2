@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { Button, SegmentedControl } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
-import { SPACES } from '@/features/spaces/data';
+import { useSpace } from '@/data/hooks';
 
 import { MobileTopBar } from './MobileTopBar';
 
@@ -32,7 +32,8 @@ export function TopBar() {
   const spaceId = useUiStore((s) => s.spaceId);
   const viewMode = useUiStore((s) => s.viewMode);
   const setViewMode = useUiStore((s) => s.setViewMode);
-  const space = SPACES.find((s) => s.id === spaceId) ?? SPACES[0]!;
+  const spaceRow = useSpace(spaceId);
+  const space = spaceRow ?? { name: 'Life', icon: '☼' };
   const sub = formatTitleDate(new Date());
 
   const showViewSwitcher =

@@ -5,7 +5,6 @@ import { RouterProvider } from 'react-router-dom';
 import { RootErrorBoundary } from '@/app/RootErrorBoundary';
 import { router } from '@/app/router';
 import { AppProviders } from '@/app/providers/AppProviders';
-import '@/lib/dexie-placeholder';
 import '@/styles/fonts.css';
 import '@/styles/globals.css';
 
