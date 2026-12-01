@@ -29,7 +29,17 @@ export default {
       },
       fontFamily: {
         sans: ['var(--sans)', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        mono: ['var(--mono)', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        'page-title': 'var(--type-page-title-size)',
+        'tile-label': 'var(--type-tile-label-size)',
+        'tile-body': 'var(--type-tile-body-size)',
+        'tile-lead': 'var(--type-tile-lead-size)',
+        stat: 'var(--type-stat-size)',
+        'list-row': 'var(--type-list-size)',
+        meta: 'var(--type-meta-size)',
+        'sidebar-row': 'var(--type-sidebar-row-size)',
       },
       boxShadow: {
         shell: '0 10px 30px var(--shadow)',

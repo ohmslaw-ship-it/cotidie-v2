@@ -39,12 +39,22 @@ function makeIndex(): MiniSearch<SearchDoc> {
     fields: ['title', 'plainText', 'tags'],
     storeFields: ['id', 'type', 'spaceId', 'title', 'plainText', 'tags'],
     idField: 'id',
+    tokenize: (string) =>
+      string
+        .toLowerCase()
+        .split(/[\s\-[\]]+/)
+        .filter((t) => t.length > 0),
     searchOptions: {
       boost: { title: 3, tags: 2, plainText: 1 },
-      fuzzy: 0.15,
+      fuzzy: 0.2,
       prefix: true,
     },
   });
+}
+
+function combineForQuery(q: string): 'AND' | 'OR' {
+  const parts = q.trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? 'AND' : 'OR';
 }
 
 function snippet(text: string, query: string, max = 120): string {
@@ -90,7 +100,7 @@ self.onmessage = (ev: MessageEvent<WorkerMsg>) => {
       self.postMessage({ requestId: msg.requestId, hits: [] as SearchHit[] });
       return;
     }
-    let results = index.search(q, { combineWith: 'AND' });
+    let results = index.search(q, { combineWith: combineForQuery(q) });
     if (msg.types?.length) {
       const set = new Set(msg.types);
       results = results.filter((r) => set.has(r.type as SearchDoc['type']));

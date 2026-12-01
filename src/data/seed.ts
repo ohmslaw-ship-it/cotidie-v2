@@ -43,6 +43,84 @@ function tipTapParagraph(text: string) {
   };
 }
 
+function linkKey(fromType: Link['fromType'], fromId: string, toType: Link['toType'], toId: string) {
+  return `${fromType}:${fromId}->${toType}:${toId}`;
+}
+
+function generateSampleLinks(
+  entries: Entry[],
+  notes: Note[],
+  tasks: Task[],
+  projects: Project[],
+): Link[] {
+  const links: Link[] = [];
+  const seen = new Set<string>();
+  const add = (
+    fromType: Link['fromType'],
+    fromId: string,
+    toType: Link['toType'],
+    toId: string,
+  ) => {
+    const k = linkKey(fromType, fromId, toType, toId);
+    if (seen.has(k) || fromId === toId) return;
+    seen.add(k);
+    links.push({
+      id: newId(),
+      fromType,
+      fromId,
+      toType,
+      toId,
+      createdAt: nowIso(),
+    });
+  };
+
+  for (let i = 0; i < entries.length && links.length < 45; i++) {
+    const e = entries[i]!;
+    const n = notes[i % notes.length]!;
+    add('entry', e.id, 'note', n.id);
+  }
+  for (let i = 0; i < notes.length && links.length < 90; i++) {
+    const n = notes[i]!;
+    const t = tasks[i % tasks.length]!;
+    add('note', n.id, 'task', t.id);
+    if (i % 2 === 0) {
+      const p = projects[i % projects.length]!;
+      add('note', n.id, 'project', p.id);
+    }
+  }
+  for (let i = 0; i < tasks.length && links.length < 130; i++) {
+    const t = tasks[i]!;
+    if (t.projectId) add('task', t.id, 'project', t.projectId);
+    const e = entries[i % entries.length]!;
+    if (i % 3 === 0) add('task', t.id, 'entry', e.id);
+    const n = notes[(i + 7) % notes.length]!;
+    if (i % 5 === 0) add('task', t.id, 'note', n.id);
+  }
+  for (let i = 0; i < projects.length; i++) {
+    for (let j = 0; j < 8 && links.length < 155; j++) {
+      const n = notes[(i * 3 + j) % notes.length]!;
+      add('project', projects[i]!.id, 'note', n.id);
+    }
+  }
+  return links.slice(0, 150);
+}
+
+function weaveWikilinks(notes: Note[], tasks: Task[], projects: Project[]): void {
+  const titles = [
+    ...notes.map((n) => n.title),
+    ...tasks.map((t) => t.title),
+    ...projects.map((p) => p.name),
+  ];
+  for (let i = 0; i < notes.length; i++) {
+    const refA = titles[(i + 3) % titles.length]!;
+    const refB = titles[(i + 11) % titles.length]!;
+    const extra = ` Links: [[${refA}]] and [[${refB}]].`;
+    const body = `${notes[i]!.plainText}${extra}`;
+    notes[i]!.content = tipTapParagraph(body);
+    notes[i]!.plainText = docPlainText(notes[i]!.content, notes[i]!.title);
+  }
+}
+
 function addDays(ymd: string, delta: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   const dt = new Date(y!, m! - 1, d!);
@@ -100,7 +178,10 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     for (const spaceId of spaceIds) {
       if (Math.random() < 0.12) continue;
       const title = JOURNAL_TITLES[i % JOURNAL_TITLES.length]!;
-      const body = `Reflection for ${date} in space ${spaceId.slice(-4)}. Mood tracked; small steps forward.`;
+      const body =
+        date === today
+          ? `Morning walk at Pashan lake, then gym and water intake on track. Reflection for ${date}: mood logged; small steps forward.`
+          : `Reflection for ${date}. Mood tracked; walk, gym, and hydration notes when relevant.`;
       const content = tipTapParagraph(body);
       entries.push({
         id: newId(),
@@ -118,11 +199,34 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     }
   }
 
+  for (const spaceId of spaceIds) {
+    if (entries.some((e) => e.spaceId === spaceId && e.date === today && e.kind === 'daily')) continue;
+    const title = 'Morning pages';
+    const body =
+      'What matters today? Walk, gym, and water are on the list. Small wins compound.';
+    const content = tipTapParagraph(body);
+    entries.push({
+      id: newId(),
+      spaceId,
+      date: today,
+      kind: 'daily',
+      title,
+      content,
+      plainText: docPlainText(content, title),
+      mood: 4,
+      tags: [tags[0]!.name],
+      deletedAt: null,
+      ...stampPair(),
+    });
+  }
+
   const notes: Note[] = [];
   for (let n = 0; n < 40; n++) {
     const spaceId = spaceIds[n % spaceIds.length]!;
     const title = NOTE_TITLES[n % NOTE_TITLES.length]!;
-    const content = tipTapParagraph(`Note body ${n + 1}: ideas, links, and reminders.`);
+    const content = tipTapParagraph(
+      `Note body ${n + 1}: ideas about walk routes, gym programming, and water goals. [[${NOTE_TITLES[(n + 2) % NOTE_TITLES.length]}]].`,
+    );
     notes.push({
       id: newId(),
       spaceId,
@@ -148,16 +252,18 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
   for (let t = 0; t < 120; t++) {
     const spaceId = spaceIds[t % spaceIds.length]!;
     const status = statuses[t % statuses.length]!;
-    const due = addDays(today, (t % 14) - 3);
+    const due = t % 9 === 0 ? today : addDays(today, (t % 14) - 3);
+    const times = ['07:00', '10:00', '12:30', '14:00', '16:00', '18:30', '21:30'] as const;
     tasks.push({
       id: newId(),
       spaceId,
       title: TASK_TITLES[t % TASK_TITLES.length]!,
-      notes: 'Auto-generated task for Cotidie sample data.',
+      notes:
+        'Auto-generated task — gym, walk, and water reminders are searchable in notes and journal.',
       status,
       priority: t % 4,
       dueDate: t % 5 === 0 ? null : due,
-      dueTime: t % 7 === 0 ? '10:00' : null,
+      dueTime: due === today && t % 3 !== 0 ? times[t % times.length]! : t % 7 === 0 ? '10:00' : null,
       doneAt: status === 'done' ? nowIso() : null,
       projectId: t % 4 === 0 ? projects[t % projects.length]!.id : null,
       order: t,
@@ -191,27 +297,8 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     }
   }
 
-  const links: Link[] = [];
-  if (entries[0] && notes[0]) {
-    links.push({
-      id: newId(),
-      fromType: 'entry',
-      fromId: entries[0].id,
-      toType: 'note',
-      toId: notes[0].id,
-      createdAt: nowIso(),
-    });
-  }
-  if (tasks[0] && projects[0]) {
-    links.push({
-      id: newId(),
-      fromType: 'task',
-      fromId: tasks[0].id,
-      toType: 'project',
-      toId: projects[0].id,
-      createdAt: nowIso(),
-    });
-  }
+  weaveWikilinks(notes, tasks, projects);
+  const links = generateSampleLinks(entries, notes, tasks, projects);
 
   await db.transaction(
     'rw',

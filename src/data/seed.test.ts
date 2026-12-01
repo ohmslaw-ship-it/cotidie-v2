@@ -17,5 +17,7 @@ describe('seed', () => {
     expect(await db.tasks.count()).toBe(120);
     expect(await db.habits.count()).toBe(6);
     expect(await db.projects.count()).toBe(4);
+    expect(await db.links.count()).toBeGreaterThanOrEqual(140);
+    expect(await db.links.count()).toBeLessThanOrEqual(150);
   });
 });

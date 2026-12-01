@@ -43,7 +43,7 @@ export function TopBar() {
     <div className="flex shrink-0 flex-col justify-start">
       <MobileTopBar />
       <header className="hidden items-center gap-4 px-2 pb-[calc(0.8rem*var(--d))] pt-1 md:flex">
-        <h1 className="text-2xl font-semibold tracking-tight whitespace-nowrap">
+        <h1 className="text-page-title whitespace-nowrap">
           {space.name}{' '}
           <span className="font-normal text-tx-3">· {sub}</span>
         </h1>
@@ -62,8 +62,8 @@ export function TopBar() {
                 to={n.path}
                 className={
                   on
-                    ? 'rounded-[0.6rem] bg-s3 px-3 py-1.5 text-[0.8rem] text-tx'
-                    : 'rounded-[0.6rem] px-3 py-1.5 text-[0.8rem] text-tx-2 hover:text-tx'
+                    ? 'text-seg rounded-[0.6rem] bg-s3 px-3 py-1.5 text-tx'
+                    : 'text-seg rounded-[0.6rem] px-3 py-1.5 text-tx-2 hover:text-tx'
                 }
               >
                 {n.label}

@@ -29,6 +29,117 @@
   --fs: 1;
   --font: 'Onest';
   --sans: 'Onest Variable', 'Onest', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Typography — extracted from design/cotidie.html */
+  --type-page-title-size: 1.5rem;
+  --type-page-title-weight: 600;
+  --type-page-title-tracking: -0.03em;
+
+  --type-tile-label-size: 0.68rem;
+  --type-tile-label-tracking: 0.07em;
+
+  --type-tile-lead-size: 1.5rem;
+  --type-tile-lead-weight: 500;
+  --type-tile-lead-tracking: -0.025em;
+  --type-tile-lead-lh: 1.2;
+
+  --type-tile-body-size: 0.9rem;
+  --type-tile-body-lh: 1.6;
+  --type-tile-body-color: color-mix(in srgb, var(--tx) 82%, var(--bg));
+
+  --type-stat-size: 2.5rem;
+  --type-stat-weight: 600;
+  --type-stat-tracking: -0.04em;
+  --type-stat-unit-size: 1rem;
+
+  --type-list-size: 0.85rem;
+  --type-sub-size: 0.8rem;
+  --type-sub-lh: 1.4;
+
+  --type-meta-size: 0.68rem;
+  --type-sidebar-row-size: 0.84rem;
+  --type-seg-size: 0.8rem;
+  --type-crumb-size: 0.78rem;
+}
+
+@layer utilities {
+  .text-page-title {
+    font-size: var(--type-page-title-size);
+    font-weight: var(--type-page-title-weight);
+    letter-spacing: var(--type-page-title-tracking);
+    line-height: 1.2;
+  }
+
+  .text-tile-label {
+    font-size: var(--type-tile-label-size);
+    letter-spacing: var(--type-tile-label-tracking);
+    text-transform: uppercase;
+    font-weight: 400;
+  }
+
+  .text-tile-lead {
+    font-size: var(--type-tile-lead-size);
+    font-weight: var(--type-tile-lead-weight);
+    letter-spacing: var(--type-tile-lead-tracking);
+    line-height: var(--type-tile-lead-lh);
+  }
+
+  .text-tile-body {
+    font-size: var(--type-tile-body-size);
+    line-height: var(--type-tile-body-lh);
+    color: var(--type-tile-body-color);
+  }
+
+  .text-tile-sub {
+    font-size: var(--type-sub-size);
+    line-height: var(--type-sub-lh);
+  }
+
+  .text-stat {
+    font-size: var(--type-stat-size);
+    font-weight: var(--type-stat-weight);
+    letter-spacing: var(--type-stat-tracking);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  .text-stat-unit {
+    font-size: var(--type-stat-unit-size);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  .text-list-row {
+    font-size: var(--type-list-size);
+    line-height: 1.35;
+  }
+
+  .text-meta {
+    font-size: var(--type-meta-size);
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  .text-sidebar-row {
+    font-size: var(--type-sidebar-row-size);
+  }
+
+  .text-seg {
+    font-size: var(--type-seg-size);
+  }
+
+  .text-crumb {
+    font-size: var(--type-crumb-size);
+  }
+
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
 }
 
 @layer base {

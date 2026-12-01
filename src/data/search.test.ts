@@ -4,6 +4,7 @@ import { clearAllData } from './backup';
 import { rebuildSearchIndex, search } from './search';
 import { notesRepo } from './repos/notes';
 import { spacesRepo } from './repos/spaces';
+import { generateSampleData } from './seed';
 
 beforeEach(async () => {
   await clearAllData();
@@ -38,5 +39,13 @@ describe('search', () => {
     const ms = performance.now() - t0;
     expect(hits[0]?.title).toMatch(/Razorpay/i);
     expect(ms).toBeLessThan(50);
+  });
+
+  it('finds gym after sample seed', async () => {
+    await generateSampleData({ days: 30 });
+    await rebuildSearchIndex();
+    const hits = await search('gym', { limit: 10 });
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.some((h) => /gym/i.test(`${h.title} ${h.snippet}`))).toBe(true);
   });
 });

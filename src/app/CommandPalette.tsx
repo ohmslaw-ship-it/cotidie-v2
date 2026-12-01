@@ -23,7 +23,6 @@ type Row =
 
 export function CommandPalette() {
   const open = useUiStore((s) => s.commandOpen);
-  const spaceId = useUiStore((s) => s.spaceId);
   const setOpen = useUiStore((s) => s.setCommandOpen);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -52,10 +51,10 @@ export function CommandPalette() {
       return;
     }
     const t = window.setTimeout(() => {
-      void search(query, { spaceId: spaceId || undefined, limit: 12 }).then(setHits);
+      void search(query, { limit: 12 }).then(setHits);
     }, 80);
     return () => window.clearTimeout(t);
-  }, [query, open, spaceId]);
+  }, [query, open]);
 
   const runRow = (row: Row) => {
     setOpen(false);

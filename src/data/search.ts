@@ -34,8 +34,18 @@ function makeInProcessIndex() {
     fields: ['title', 'plainText', 'tags'],
     storeFields: ['id', 'type', 'spaceId', 'title', 'plainText', 'tags'],
     idField: 'id',
-    searchOptions: { boost: { title: 3, tags: 2, plainText: 1 }, fuzzy: 0.15, prefix: true },
+    tokenize: (string) =>
+      string
+        .toLowerCase()
+        .split(/[\s\-[\]]+/)
+        .filter((t) => t.length > 0),
+    searchOptions: { boost: { title: 3, tags: 2, plainText: 1 }, fuzzy: 0.2, prefix: true },
   });
+}
+
+function combineForQuery(q: string): 'AND' | 'OR' {
+  const parts = q.trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? 'AND' : 'OR';
 }
 
 function inProcessSearch(
@@ -45,7 +55,7 @@ function inProcessSearch(
   if (!inProcessIndex) return [];
   const q = query.trim();
   if (!q) return [];
-  let results = inProcessIndex.search(q, { combineWith: 'AND' });
+  let results = inProcessIndex.search(q, { combineWith: combineForQuery(q) });
   if (opts.types?.length) {
     const set = new Set(opts.types);
     results = results.filter((r) => set.has(r.type as SearchDoc['type']));

@@ -66,7 +66,7 @@ export function Tile({
       {header ? (
         <header
           className={cn(
-            'mb-2 flex items-center gap-2 text-[0.68rem] uppercase tracking-[0.07em]',
+            'text-tile-label mb-[0.55rem] flex items-center gap-2',
             variantChrome[variant],
           )}
         >

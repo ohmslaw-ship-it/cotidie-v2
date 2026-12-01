@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Kbd, Slider } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
-import { useNotes, useSpaces, useTodayTasks } from '@/data/hooks';
+import { useAllTasksDueToday, useNotes, useSpaces } from '@/data/hooks';
 import { useThemeStore } from '@/theme/store';
 
 const FAVS = [
@@ -39,7 +39,7 @@ export function Sidebar({
   const spaceIds = spaces.map((s) => s.id);
   const notes = useNotes(spaceId) ?? [];
   const pinned = notes.filter((n) => n.pinned).slice(0, 8);
-  const todayTasks = useTodayTasks(spaceId);
+  const todayTasks = useAllTasksDueToday(spaceId) ?? [];
 
   const afterNav = () => onNavigate?.();
 
@@ -96,7 +96,7 @@ export function Sidebar({
       <button
         type="button"
         onClick={() => setCommandOpen(true)}
-        className="flex cursor-pointer items-center gap-2 rounded-[0.7rem] bg-tx/[0.07] px-3 py-2.5 text-left text-[0.84rem] text-tx-3"
+        className="text-sidebar-row flex cursor-pointer items-center gap-2 rounded-[0.7rem] bg-tx/[0.07] px-3 py-2.5 text-left text-tx-3 transition-colors hover:bg-tx/[0.12] hover:text-tx-2"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1">Search or type a command</span>
@@ -109,7 +109,7 @@ export function Sidebar({
             key={f.label}
             to={f.path}
             onClick={afterNav}
-            className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-tx/[0.07] text-lg text-tx-2 transition-colors hover:bg-tx/[0.12] hover:text-tx"
+            className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-tx/[0.07] text-lg text-tx-2 transition-colors duration-200 hover:bg-tx/[0.12] hover:text-tx active:bg-tx/[0.16]"
             title={f.label}
           >
             <span aria-hidden>{f.icon}</span>
@@ -121,7 +121,7 @@ export function Sidebar({
         ))}
       </div>
 
-      <div className="flex items-center justify-between px-2 text-[0.7rem] uppercase tracking-[0.08em] text-tx-3">
+      <div className="text-tile-label flex items-center justify-between px-2 text-tx-3">
         <span>Pinned</span>
       </div>
       <ul className="flex min-h-0 flex-col gap-0.5 overflow-auto [scrollbar-width:none]">
@@ -133,7 +133,7 @@ export function Sidebar({
               <Link
                 to={`/notes/${item.id}`}
                 onClick={afterNav}
-                className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]"
+                className="text-sidebar-row flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-tx-2 transition-colors hover:bg-tx/[0.07]"
               >
                 <span className="w-5 shrink-0 text-center">❖</span>
                 <span className="truncate">{item.title}</span>
@@ -143,9 +143,9 @@ export function Sidebar({
         )}
       </ul>
 
-      <div className="flex items-center justify-between px-2 text-[0.7rem] uppercase tracking-[0.08em] text-tx-3">
+      <div className="text-tile-label flex items-center justify-between px-2 text-tx-3">
         <span>Today</span>
-        <span className="font-mono normal-case tracking-normal text-tx-3">
+        <span className="text-meta normal-case tracking-normal text-tx-3">
           {todayTasks.length} tasks
         </span>
       </div>
@@ -158,13 +158,13 @@ export function Sidebar({
               key={item.id}
               className={
                 i === 0
-                  ? 'flex items-center gap-2.5 rounded-md bg-tx/[0.13] px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx'
-                  : 'flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-[0.84rem] text-tx-2 hover:bg-tx/[0.07]'
+                  ? 'text-sidebar-row flex items-center gap-2.5 rounded-md bg-tx/[0.13] px-2.5 py-[calc(0.45rem*var(--d))] text-tx'
+                  : 'text-sidebar-row flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-tx-2 transition-colors hover:bg-tx/[0.07]'
               }
             >
               <span className="w-5 shrink-0 text-center">{item.status === 'doing' ? '▶' : '◷'}</span>
               <span className="truncate">{item.title}</span>
-              <span className="ml-auto font-mono text-[0.68rem] text-tx-3">
+              <span className="text-meta ml-auto text-tx-3">
                 {item.dueTime ?? 'today'}
               </span>
             </li>
