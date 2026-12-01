@@ -5,42 +5,150 @@ import type { Entry, Habit, HabitLog, Link, Note, Project, Space, Tag, Task } fr
 import { clearAllData } from './backup';
 import { rebuildSearchIndex } from './search';
 
-const JOURNAL_TITLES = [
-  'Morning pages',
-  'Evening reflection',
-  'What went well',
-  'Friction log',
-  'Small wins',
-  'Energy check-in',
-];
-
-const NOTE_TITLES = [
-  'Interview prep checklist',
-  'Grocery staples',
-  'Book quotes',
-  'Stretch routine',
-  'Portfolio tweaks',
-  'Networking targets',
-];
-
-const TASK_TITLES = [
-  'Review calendar',
-  'Reply to recruiter',
-  'Update resume',
-  'Gym session',
-  'Deep work block',
-  'Weekly planning',
-  'Read for 30 minutes',
-  'Water plants',
-];
+type SpaceKey = 'life' | 'jobs' | 'body';
 
 const MOODS = [1, 2, 3, 4, 5, 3, 4, 2, 5, 4] as const;
+
+const NOTE_CATALOG: { title: string; body: string; space: SpaceKey }[] = [
+  {
+    title: 'Razorpay APM — role notes',
+    space: 'jobs',
+    body: 'Payments experience team. Checkout drop-off metrics, UPI success rates. Follow up with [[Interview prep checklist]].',
+  },
+  {
+    title: 'Interview prep checklist',
+    space: 'jobs',
+    body: 'CIRCLES for product sense. Estimate: UPI txns in Pune per day. Mock with [[Aditi Kulkarni]] at 16:00.',
+  },
+  {
+    title: 'Inspired — Marty Cagan',
+    space: 'life',
+    body: 'Ch. 7 discovery habits. Tie to [[Cotidie v2]] — journal must feel like a journal, not a form.',
+  },
+  {
+    title: 'Gold’s Gym Baner',
+    space: 'body',
+    body: 'Bench 62.5 kg × 3×6. Incline DB press. Sauna if time. Track in [[Strength block]].',
+  },
+  {
+    title: 'Aai & Baba lunch',
+    space: 'life',
+    body: 'Baner home, 14:00. Pick up kothimbir from Mandai on the way.',
+  },
+  {
+    title: 'Portfolio v3 — deploy checklist',
+    space: 'jobs',
+    body: 'Hero case study, motion pass, Vercel preview. Ship before Saturday.',
+  },
+  {
+    title: 'Pashan lake loop',
+    space: 'body',
+    body: 'Evening walk ~45 min. Target 8k steps for the day.',
+  },
+  {
+    title: 'Swiggy take-home',
+    space: 'jobs',
+    body: 'Metrics framing — lead with the user, not the metric. Due Tuesday.',
+  },
+  {
+    title: 'CRED referral — Rohan',
+    space: 'jobs',
+    body: 'Call tonight 20:00. Ask about APM loop and team size.',
+  },
+  {
+    title: 'Reading queue — Q4',
+    space: 'life',
+    body: 'Inspired (in progress), Atomic Habits (paused), The Design of Everyday Things.',
+  },
+];
+
+const JOURNAL_BY_SPACE: Record<
+  SpaceKey,
+  { titles: string[]; bodies: string[] }
+> = {
+  life: {
+    titles: [
+      'What drained you today?',
+      'Small win before lunch',
+      'Sunday reset',
+      'Evening wind-down',
+    ],
+    bodies: [
+      'Woke before the alarm for once. Poha with chai, then a slow morning read. The Meesho rejection still stings — logged it and moved on.\n\nLunch with Aai & Baba was the highlight. Walk at Pashan lake at 18:30 — air felt clear after last week’s haze.',
+      'Kept Cotidie scope tight: typography and Today tiles only. No new features creeping in.\n\n[[Inspired — Marty Cagan]] after dinner — ch. 7 on discovery.',
+      'Long call with Darshan about the Figma plugin. Brain full. Early bed.',
+      'Pay Airtel bill, tidy desk. Grateful for a quiet Pune evening.',
+    ],
+  },
+  jobs: {
+    titles: ['Pipeline check-in', 'After the mock', 'Application batch'],
+    bodies: [
+      'Razorpay APM due today — rewrote the opening para three times. [[Razorpay APM — role notes]] is the anchor doc.\n\nGroww round 2 on Thursday; need a payments teardown example.',
+      'Aditi’s mock was sharp — I jumped to solutions too fast. Note for next time: pause, ask clarifying questions.',
+      'Six roles active. Two interviewing. Response rate still low; portfolio deploy matters.',
+    ],
+  },
+  body: {
+    titles: ['Push day', 'Recovery', 'Steps & sleep'],
+    bodies: [
+      'Bench 62.5 kg — finally moved the weight. OHP felt heavy on set 3. Gold’s was crowded but focused.\n\nHit 6.2k steps; evening walk should close the gap.',
+      'Stretching and lots of water. Knee fine after yesterday’s volume.',
+      'Sleep 00:50 → 06:20. No alarm. Bed-by-12:30 streak at 2 days.',
+    ],
+  },
+};
+
+const TASK_POOL: Record<SpaceKey, string[]> = {
+  life: [
+    'Lunch with Aai & Baba',
+    'Walk at Pashan lake',
+    'Read — Inspired ch. 7–8',
+    'Pay Airtel fibre bill',
+    'Rewrite case study intro',
+    'Water plants on the balcony',
+    'Call Darshan — plugin feedback',
+  ],
+  jobs: [
+    'Send Razorpay APM application',
+    'Mock PM interview · Aditi',
+    'Call Rohan re: CRED',
+    'Swiggy take-home: metrics',
+    'Update portfolio hero',
+    'Groww — round 2 prep',
+    'Reply to Zepto recruiter',
+  ],
+  body: [
+    'Push day — bench, OHP, dips',
+    'Walk 8k steps',
+    'Sleep by 12:30',
+    'Meal prep — paneer bhurji',
+    'Book dentist — Baner clinic',
+    'Leg day — Gold’s 07:00',
+    'Hydration — 3 L water',
+  ],
+};
 
 function tipTapParagraph(text: string) {
   return {
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
   };
+}
+
+function tipTapDoc(paragraphs: string[]) {
+  return {
+    type: 'doc',
+    content: paragraphs.map((text) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }],
+    })),
+  };
+}
+
+function spaceKeyForId(spaceId: string, ids: Record<SpaceKey, string>): SpaceKey {
+  if (spaceId === ids.jobs) return 'jobs';
+  if (spaceId === ids.body) return 'body';
+  return 'life';
 }
 
 function linkKey(fromType: Link['fromType'], fromId: string, toType: Link['toType'], toId: string) {
@@ -105,20 +213,29 @@ function generateSampleLinks(
   return links.slice(0, 150);
 }
 
-function weaveWikilinks(notes: Note[], tasks: Task[], projects: Project[]): void {
-  const titles = [
-    ...notes.map((n) => n.title),
-    ...tasks.map((t) => t.title),
-    ...projects.map((p) => p.name),
-  ];
-  for (let i = 0; i < notes.length; i++) {
-    const refA = titles[(i + 3) % titles.length]!;
-    const refB = titles[(i + 11) % titles.length]!;
-    const extra = ` Links: [[${refA}]] and [[${refB}]].`;
-    const body = `${notes[i]!.plainText}${extra}`;
-    notes[i]!.content = tipTapParagraph(body);
-    notes[i]!.plainText = docPlainText(notes[i]!.content, notes[i]!.title);
+function expandNotes(base: typeof NOTE_CATALOG, spaceIds: Record<SpaceKey, string>): Note[] {
+  const notes: Note[] = [];
+  for (let n = 0; n < 40; n++) {
+    const src = base[n % base.length]!;
+    const spaceId =
+      src.space === 'jobs' ? spaceIds.jobs : src.space === 'body' ? spaceIds.body : spaceIds.life;
+    const variant = n >= base.length ? ` (${Math.floor(n / base.length) + 1})` : '';
+    const title = src.title + variant;
+    const body = src.body;
+    const content = body.includes('\n\n') ? tipTapDoc(body.split('\n\n')) : tipTapParagraph(body);
+    notes.push({
+      id: newId(),
+      spaceId,
+      title,
+      content,
+      plainText: docPlainText(content, title),
+      tags: n % 4 === 0 ? ['work'] : n % 5 === 0 ? ['health'] : [],
+      pinned: n < 6,
+      deletedAt: null,
+      ...stampPair(),
+    });
   }
+  return notes;
 }
 
 function addDays(ymd: string, delta: number): string {
@@ -166,23 +283,26 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     { id: bodyId, name: 'Body', icon: '♥', color: '#e76f7a', order: 2, archivedAt: null, ...stampPair() },
   ];
 
-  const tags = await ensureTags(['health', 'work', 'focus', 'learning', 'personal']);
+  const tags = await ensureTags(['health', 'work', 'focus', 'learning', 'personal', 'family']);
 
   const entries: Entry[] = [];
   const today = todayYmd();
   const start = addDays(today, -(opts.days - 1));
   const spaceIds = [lifeId, jobsId, bodyId];
+  const spaceMap: Record<SpaceKey, string> = { life: lifeId, jobs: jobsId, body: bodyId };
 
   for (let i = 0; i < opts.days; i++) {
     const date = addDays(start, i);
     for (const spaceId of spaceIds) {
-      if (Math.random() < 0.12) continue;
-      const title = JOURNAL_TITLES[i % JOURNAL_TITLES.length]!;
-      const body =
-        date === today
-          ? `Morning walk at Pashan lake, then gym and water intake on track. Reflection for ${date}: mood logged; small steps forward.`
-          : `Reflection for ${date}. Mood tracked; walk, gym, and hydration notes when relevant.`;
-      const content = tipTapParagraph(body);
+      if (Math.random() < 0.1) continue;
+      const key = spaceKeyForId(spaceId, spaceMap);
+      const pack = JOURNAL_BY_SPACE[key];
+      const title = pack.titles[i % pack.titles.length]!;
+      let body = pack.bodies[i % pack.bodies.length]!;
+      if (date !== today && Math.random() < 0.35) {
+        body = body.split('\n\n')[0] ?? body;
+      }
+      const content = body.includes('\n\n') ? tipTapDoc(body.split('\n\n')) : tipTapParagraph(body);
       entries.push({
         id: newId(),
         spaceId,
@@ -199,12 +319,13 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     }
   }
 
-  for (const spaceId of spaceIds) {
+  for (const key of ['life', 'jobs', 'body'] as const) {
+    const spaceId = spaceMap[key];
     if (entries.some((e) => e.spaceId === spaceId && e.date === today && e.kind === 'daily')) continue;
-    const title = 'Morning pages';
-    const body =
-      'What matters today? Walk, gym, and water are on the list. Small wins compound.';
-    const content = tipTapParagraph(body);
+    const pack = JOURNAL_BY_SPACE[key];
+    const title = key === 'life' ? 'What drained you today?' : pack.titles[0]!;
+    const body = pack.bodies[0]!;
+    const content = tipTapDoc(body.split('\n\n'));
     entries.push({
       id: newId(),
       spaceId,
@@ -213,32 +334,14 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       title,
       content,
       plainText: docPlainText(content, title),
-      mood: 4,
+      mood: key === 'life' ? 4 : 3,
       tags: [tags[0]!.name],
       deletedAt: null,
       ...stampPair(),
     });
   }
 
-  const notes: Note[] = [];
-  for (let n = 0; n < 40; n++) {
-    const spaceId = spaceIds[n % spaceIds.length]!;
-    const title = NOTE_TITLES[n % NOTE_TITLES.length]!;
-    const content = tipTapParagraph(
-      `Note body ${n + 1}: ideas about walk routes, gym programming, and water goals. [[${NOTE_TITLES[(n + 2) % NOTE_TITLES.length]}]].`,
-    );
-    notes.push({
-      id: newId(),
-      spaceId,
-      title,
-      content,
-      plainText: docPlainText(content, title),
-      tags: n % 3 === 0 ? [tags[1]!.name] : [],
-      pinned: n < 6,
-      deletedAt: null,
-      ...stampPair(),
-    });
-  }
+  const notes = expandNotes(NOTE_CATALOG, spaceMap);
 
   const projects: Project[] = [
     { id: newId(), spaceId: lifeId, name: 'Cotidie v2', color: '#6b9fff', status: 'active', deletedAt: null, ...stampPair() },
@@ -249,21 +352,43 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
 
   const tasks: Task[] = [];
   const statuses = ['todo', 'doing', 'done'] as const;
+  const times = ['07:00', '10:00', '12:30', '14:00', '16:00', '18:30', '21:30'] as const;
+  const titlesUsedByDay = new Map<string, Set<string>>();
+
   for (let t = 0; t < 120; t++) {
     const spaceId = spaceIds[t % spaceIds.length]!;
+    const key = spaceKeyForId(spaceId, spaceMap);
+    const pool = TASK_POOL[key];
     const status = statuses[t % statuses.length]!;
     const due = t % 9 === 0 ? today : addDays(today, (t % 14) - 3);
-    const times = ['07:00', '10:00', '12:30', '14:00', '16:00', '18:30', '21:30'] as const;
+    const dayKey = `${spaceId}:${due ?? 'none'}`;
+    let used = titlesUsedByDay.get(dayKey);
+    if (!used) {
+      used = new Set();
+      titlesUsedByDay.set(dayKey, used);
+    }
+    let title = pool[t % pool.length]!;
+    let suffix = 1;
+    while (used.has(title)) {
+      title = `${pool[(t + suffix) % pool.length]!} · ${suffix + 1}`;
+      suffix += 1;
+    }
+    used.add(title);
+    const noteHint =
+      key === 'jobs'
+        ? 'See linked note for bullets.'
+        : key === 'body'
+          ? 'Baner / Pashan — keep it simple.'
+          : 'Family & reading blocks when possible.';
     tasks.push({
       id: newId(),
       spaceId,
-      title: TASK_TITLES[t % TASK_TITLES.length]!,
-      notes:
-        'Auto-generated task — gym, walk, and water reminders are searchable in notes and journal.',
+      title,
+      notes: noteHint,
       status,
       priority: t % 4,
       dueDate: t % 5 === 0 ? null : due,
-      dueTime: due === today && t % 3 !== 0 ? times[t % times.length]! : t % 7 === 0 ? '10:00' : null,
+      dueTime: due === today ? times[t % times.length]! : t % 7 === 0 ? '10:00' : null,
       doneAt: status === 'done' ? nowIso() : null,
       projectId: t % 4 === 0 ? projects[t % projects.length]!.id : null,
       order: t,
@@ -297,7 +422,6 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     }
   }
 
-  weaveWikilinks(notes, tasks, projects);
   const links = generateSampleLinks(entries, notes, tasks, projects);
 
   await db.transaction(

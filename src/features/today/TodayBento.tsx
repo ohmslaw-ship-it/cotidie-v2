@@ -35,18 +35,34 @@ function formatClock(d = new Date()): string {
   return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-function HeatCell({ level }: { level: number }) {
-  const cls =
-    level >= 4
-      ? 'bg-accent'
-      : level === 3
-        ? 'bg-[color:color-mix(in_srgb,var(--ac)_72%,var(--s3))]'
-        : level === 2
-          ? 'bg-[color:color-mix(in_srgb,var(--ac)_48%,var(--s3))]'
-          : level === 1
-            ? 'bg-[color:color-mix(in_srgb,var(--ac)_25%,var(--s3))]'
-            : 'bg-s3';
-  return <i className={cn('aspect-square w-full rounded-[3px]', cls)} aria-hidden />;
+const HEAT_LEVEL: Record<number, string> = {
+  0: 'bg-s3',
+  1: 'bg-[color:color-mix(in_srgb,var(--ac)_25%,var(--s3))]',
+  2: 'bg-[color:color-mix(in_srgb,var(--ac)_48%,var(--s3))]',
+  3: 'bg-[color:color-mix(in_srgb,var(--ac)_72%,var(--s3))]',
+  4: 'bg-accent',
+};
+
+function JournalHeatmap({ levels }: { levels: number[] }) {
+  return (
+    <div
+      className="mt-auto w-fit gap-[3px] pt-2"
+      style={{
+        display: 'grid',
+        gridTemplateRows: 'repeat(7, auto)',
+        gridAutoFlow: 'column',
+        gridAutoColumns: 'auto',
+      }}
+      aria-hidden
+    >
+      {levels.map((level, i) => (
+        <span
+          key={i}
+          className={cn('size-[0.58rem] rounded-[3px]', HEAT_LEVEL[level] ?? HEAT_LEVEL[0])}
+        />
+      ))}
+    </div>
+  );
 }
 
 function TaskCheckRow({
@@ -78,7 +94,7 @@ function TaskCheckRow({
         {task.title}
       </span>
       <span className="text-meta ml-auto shrink-0 text-tx-3">
-        {task.dueTime ?? (done ? 'done' : '')}
+        {task.dueTime ?? ''}
       </span>
     </li>
   );
@@ -124,7 +140,7 @@ export function TodayBento() {
         'max-md:grid-cols-1 max-md:auto-rows-auto',
         'md:grid-cols-2 md:auto-rows-auto',
         'min-[1440px]:max-[2559px]:grid-cols-4 min-[1440px]:max-[2559px]:grid-rows-3',
-        'min-[2560px]:grid-cols-6 min-[2560px]:grid-rows-3',
+        'min-[2560px]:grid-flow-dense min-[2560px]:grid-cols-6 min-[2560px]:grid-rows-3',
       ].join(' ')}
     >
       {/* Journal */}
@@ -210,9 +226,7 @@ export function TodayBento() {
 
       {/* Weather */}
       <Tile size="s" header="Pune">
-        <p className="text-stat text-tx">
-          17<span className="text-stat-unit text-tx-3">°</span>
-        </p>
+        <p className="text-stat text-tx leading-none tracking-tight">17°</p>
         <p className="text-tile-sub mt-1.5 text-tx-2">
           Clear · ↑ 06:52 ↓ 17:58
           <br />
@@ -322,30 +336,78 @@ export function TodayBento() {
           <small className="text-stat-unit text-tx-3">d</small>
         </p>
         <p className="text-tile-sub mt-1 text-tx-2">journaling — keep the chain</p>
-        <div
-          className="mt-auto grid max-h-[5.5rem] min-h-[3rem] flex-1 grid-flow-col grid-rows-7 gap-[3px]"
-          style={{ gridAutoColumns: '1fr' }}
-          aria-hidden
-        >
-          {heatmap.map((level, i) => (
-            <HeatCell key={i} level={level} />
-          ))}
+        <JournalHeatmap levels={heatmap} />
+      </Tile>
+
+      {/* 2560-only tiles — mock order for dense 6×3 pack */}
+      <Tile size="m" header="Mood · this week" wide>
+        <p className="text-tile-sub text-tx-2">
+          Mostly steady — Friday dipped after the Meesho rejection email.
+        </p>
+        <MoodSparkline />
+        <div className="text-meta mt-auto flex justify-between pt-2 text-tx-3">
+          <span>Mon</span>
+          <span>Fri · Meesho</span>
+          <span>Sun</span>
         </div>
       </Tile>
 
-      {/* Reading — wide at 2560 */}
-      <Tile
-        size="s"
-        variant="inverse"
-        header="Reading"
-        wide
-        className="[&_.text-stat]:text-inv-tx"
-      >
-        <p className="text-stat text-inv-tx">
-          164<small className="text-stat-unit text-inv-tx-2">pp</small>
+      <Tile size="s" variant="emphasis" header="Reading" wide>
+        <p className="text-stat text-tx">
+          164<small className="text-stat-unit text-tx-3">pp</small>
         </p>
-        <p className="text-tile-sub mt-1 text-inv-tx-2">Inspired · ch. 7 of 12</p>
+        <p className="text-tile-sub mt-1 text-tx-2">Inspired · ch. 7 of 12</p>
+      </Tile>
+
+      <Tile size="s" header="Focus" wide>
+        <p className="text-stat text-tx">
+          18.5<small className="text-stat-unit text-tx-3">h</small>
+        </p>
+        <p className="text-tile-sub mt-1 text-tx-2">deep work this week</p>
+      </Tile>
+
+      <Tile size="m" header="Inbox · 4" wide>
+        <ul className="overflow-hidden">
+          {[
+            'Book dentist — Baner',
+            'Call Rohan re: CRED referral',
+            'Pay Airtel fibre bill',
+            'Reply to Swiggy recruiter',
+          ].map((title) => (
+            <li
+              key={title}
+              className="text-list-row flex items-center gap-2 border-b border-line py-[calc(0.34rem*var(--d))] last:border-0"
+            >
+              <span className="size-4 shrink-0 rounded-[0.3rem] border-[1.5px] border-tx-3" />
+              <span className="truncate">{title}</span>
+            </li>
+          ))}
+        </ul>
       </Tile>
     </div>
+  );
+}
+
+function MoodSparkline() {
+  const pts = [6, 6.5, 5, 7, 3, 5.5, 7.5];
+  const poly = pts
+    .map((v, i) => `${i * (200 / (pts.length - 1))},${60 - v * 6}`)
+    .join(' ');
+  return (
+    <svg
+      className="mt-2 min-h-[3rem] w-full flex-1"
+      viewBox="0 0 200 60"
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      <polyline
+        points={poly}
+        fill="none"
+        stroke="var(--ac)"
+        strokeWidth="2.5"
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

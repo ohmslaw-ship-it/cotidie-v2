@@ -102,7 +102,14 @@ export function useAllTasksDueToday(spaceId: string | undefined) {
       const rows = await db.tasks.where('spaceId').equals(spaceId).toArray();
       const filtered = rows
         .filter((t) => t.deletedAt == null && t.dueDate === today)
-        .sort((a, b) => a.order - b.order || (a.dueTime ?? '').localeCompare(b.dueTime ?? ''));
+        .sort((a, b) => {
+          const aDone = a.status === 'done';
+          const bDone = b.status === 'done';
+          if (aDone !== bDone) return aDone ? 1 : -1;
+          const ta = a.dueTime ?? '99:99';
+          const tb = b.dueTime ?? '99:99';
+          return ta.localeCompare(tb) || a.order - b.order;
+        });
       return filtered;
     },
     [spaceId, today],
@@ -152,31 +159,52 @@ export function useOnThisDayEntries(spaceId: string | undefined) {
   );
 }
 
-export function useJournalHeatmap(spaceId: string | undefined, weeks = 8) {
+function journalWordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function heatLevelFromWords(words: number): number {
+  if (words === 0) return 0;
+  if (words < 60) return 1;
+  if (words < 140) return 2;
+  if (words < 280) return 3;
+  return 4;
+}
+
+/** Column-major heat levels (7 rows × `weeks` cols) for CSS grid-auto-flow: column. */
+export function useJournalHeatmap(spaceId: string | undefined, weeks = 10) {
   const today = todayYmd();
   return useLiveQuery(
     async () => {
       if (!spaceId) return [] as number[];
-      const start = new Date();
+      const end = new Date();
+      const start = new Date(end);
       start.setDate(start.getDate() - weeks * 7 + 1);
+      start.setDate(start.getDate() - start.getDay());
       const from = todayYmd(start);
       const rows = await db.entries
         .where('spaceId')
         .equals(spaceId)
         .filter((e) => e.deletedAt == null && e.kind === 'daily' && e.date >= from)
         .toArray();
-      const counts = new Map<string, number>();
+      const wordsByDate = new Map<string, number>();
       for (const e of rows) {
-        counts.set(e.date, (counts.get(e.date) ?? 0) + 1);
+        const w = journalWordCount(e.plainText);
+        wordsByDate.set(e.date, (wordsByDate.get(e.date) ?? 0) + w);
       }
       const out: number[] = [];
-      const cursor = new Date(start);
-      const end = new Date();
-      while (cursor <= end) {
-        const ymd = todayYmd(cursor);
-        const n = counts.get(ymd) ?? 0;
-        out.push(n === 0 ? 0 : n >= 3 ? 4 : n === 2 ? 3 : 2);
-        cursor.setDate(cursor.getDate() + 1);
+      const colStart = new Date(start);
+      for (let w = 0; w < weeks; w++) {
+        for (let dow = 0; dow < 7; dow++) {
+          const d = new Date(colStart);
+          d.setDate(colStart.getDate() + w * 7 + dow);
+          if (d > end) {
+            out.push(0);
+            continue;
+          }
+          const ymd = todayYmd(d);
+          out.push(heatLevelFromWords(wordsByDate.get(ymd) ?? 0));
+        }
       }
       return out;
     },

@@ -40,6 +40,8 @@ export function Sidebar({
   const notes = useNotes(spaceId) ?? [];
   const pinned = notes.filter((n) => n.pinned).slice(0, 8);
   const todayTasks = useAllTasksDueToday(spaceId) ?? [];
+  const visibleToday = todayTasks.slice(0, 6);
+  const moreToday = todayTasks.length - visibleToday.length;
 
   const afterNav = () => onNavigate?.();
 
@@ -109,7 +111,7 @@ export function Sidebar({
             key={f.label}
             to={f.path}
             onClick={afterNav}
-            className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-tx/[0.07] text-lg text-tx-2 transition-colors duration-200 hover:bg-tx/[0.12] hover:text-tx active:bg-tx/[0.16]"
+            className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-[color:color-mix(in_srgb,var(--tx)_7%,transparent)] text-lg text-tx-2 transition-[background,color] duration-200 hover:bg-[color:color-mix(in_srgb,var(--tx)_12%,transparent)] hover:text-tx active:bg-[color:color-mix(in_srgb,var(--tx)_16%,transparent)]"
             title={f.label}
           >
             <span aria-hidden>{f.icon}</span>
@@ -153,22 +155,45 @@ export function Sidebar({
         {todayTasks.length === 0 ? (
           <li className="px-2.5 py-2 text-[0.8rem] text-tx-3">Nothing due today</li>
         ) : (
-          todayTasks.slice(0, 12).map((item, i) => (
-            <li
-              key={item.id}
-              className={
-                i === 0
-                  ? 'text-sidebar-row flex items-center gap-2.5 rounded-md bg-tx/[0.13] px-2.5 py-[calc(0.45rem*var(--d))] text-tx'
-                  : 'text-sidebar-row flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-tx-2 transition-colors hover:bg-tx/[0.07]'
-              }
-            >
-              <span className="w-5 shrink-0 text-center">{item.status === 'doing' ? '▶' : '◷'}</span>
-              <span className="truncate">{item.title}</span>
-              <span className="text-meta ml-auto text-tx-3">
-                {item.dueTime ?? 'today'}
-              </span>
-            </li>
-          ))
+          <>
+            {visibleToday.map((item) => {
+              const done = item.status === 'done';
+              const nextId = visibleToday.find((t) => t.status !== 'done')?.id;
+              const active = !done && item.id === nextId;
+              return (
+                <li key={item.id}>
+                  <Link
+                    to="/today"
+                    onClick={afterNav}
+                    className={cn(
+                      'text-sidebar-row flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] transition-colors',
+                      active
+                        ? 'bg-tx/[0.13] text-tx'
+                        : 'text-tx-2 hover:bg-tx/[0.07]',
+                      done && 'text-tx-3',
+                    )}
+                  >
+                    <span className="w-5 shrink-0 text-center">
+                      {done ? '✓' : item.status === 'doing' ? '▶' : '◷'}
+                    </span>
+                    <span className={cn('truncate', done && 'line-through')}>{item.title}</span>
+                    <span className="text-meta ml-auto text-tx-3">{item.dueTime ?? ''}</span>
+                  </Link>
+                </li>
+              );
+            })}
+            {moreToday > 0 ? (
+              <li>
+                <Link
+                  to="/today"
+                  onClick={afterNav}
+                  className="text-sidebar-row block rounded-md px-2.5 py-2 text-tx-3 transition-colors hover:bg-tx/[0.07] hover:text-tx-2"
+                >
+                  +{moreToday} more
+                </Link>
+              </li>
+            ) : null}
+          </>
         )}
       </ul>
 

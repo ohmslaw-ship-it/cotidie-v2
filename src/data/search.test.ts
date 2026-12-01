@@ -4,7 +4,7 @@ import { clearAllData } from './backup';
 import { rebuildSearchIndex, search } from './search';
 import { notesRepo } from './repos/notes';
 import { spacesRepo } from './repos/spaces';
-import { generateSampleData } from './seed';
+import { tasksRepo } from './repos/tasks';
 
 beforeEach(async () => {
   await clearAllData();
@@ -41,11 +41,27 @@ describe('search', () => {
     expect(ms).toBeLessThan(50);
   });
 
-  it('finds gym after sample seed', async () => {
-    await generateSampleData({ days: 30 });
+  it('finds gym in task title via prefix match', async () => {
+    const space = await spacesRepo.create({
+      name: 'Body',
+      icon: '♥',
+      color: '#e76f7a',
+      order: 0,
+    });
+    await tasksRepo.create({
+      spaceId: space.id,
+      title: 'Gym — bench & OHP',
+      notes: 'Gold’s Gym Baner, 07:00',
+      status: 'todo',
+      priority: 1,
+      dueDate: null,
+      dueTime: '07:00',
+      projectId: null,
+      order: 0,
+      tags: ['health'],
+    });
     await rebuildSearchIndex();
     const hits = await search('gym', { limit: 10 });
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits.some((h) => /gym/i.test(`${h.title} ${h.snippet}`))).toBe(true);
+    expect(hits.some((h) => /gym/i.test(h.title))).toBe(true);
   });
 });

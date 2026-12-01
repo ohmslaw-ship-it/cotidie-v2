@@ -55,7 +55,7 @@ export function Tile({
         'transition-[transform,background-color] duration-200 hover:-translate-y-px',
         'motion-reduced:hover:translate-y-0 motion-off:hover:translate-y-0',
         sizeGrid[size],
-        wide && 'max-[2559px]:hidden min-[2560px]:col-span-2',
+        wide && 'max-[2559px]:hidden',
         variantClass[variant],
         onAccent &&
           '[&_.tile-body]:text-accent-on [&_.tile-muted]:text-[color:color-mix(in_srgb,var(--ac-on)_75%,transparent)] [&_.tile-accent-em]:text-accent-on',
