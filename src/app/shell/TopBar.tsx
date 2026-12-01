@@ -4,6 +4,8 @@ import { Button, SegmentedControl } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
 import { SPACES } from '@/features/spaces/data';
 
+import { MobileTopBar } from './MobileTopBar';
+
 const NAV = [
   { path: '/today', label: 'Today' },
   { path: '/journal', label: 'Journal' },
@@ -37,7 +39,8 @@ export function TopBar() {
     location.pathname === '/today' || location.pathname === '/projects';
 
   return (
-    <>
+    <div className="flex shrink-0 flex-col justify-start">
+      <MobileTopBar />
       <header className="hidden items-center gap-4 px-2 pb-[calc(0.8rem*var(--d))] pt-1 md:flex">
         <h1 className="text-2xl font-semibold tracking-tight whitespace-nowrap">
           {space.name}{' '}
@@ -73,22 +76,25 @@ export function TopBar() {
       </header>
 
       {showViewSwitcher ? (
-        <div className="mb-[calc(0.6rem*var(--d))] flex min-w-0 items-center gap-3 px-1">
-          <span className="truncate text-[0.78rem] text-tx-3">
-            Spaces / <b className="font-medium text-tx-2">{space.name}</b> · Today
+        <div className="flex min-w-0 items-center gap-2 px-1 pb-[calc(0.6rem*var(--d))] md:gap-3">
+          <span className="hidden shrink-0 text-[0.78rem] text-tx-3 sm:inline">
+            <span className="text-tx-2">{space.name}</span>
+            <span className="text-tx-3"> · Today</span>
           </span>
-          <SegmentedControl
-            value={viewMode}
-            options={VIEWS.map((v) => ({
-              value: v.value,
-              label: v.label,
-              icon: <span aria-hidden>{v.icon}</span>,
-            }))}
-            onChange={setViewMode}
-            className="ml-auto"
-          />
+          <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] md:ml-auto md:flex-none md:overflow-visible">
+            <SegmentedControl
+              value={viewMode}
+              options={VIEWS.map((v) => ({
+                value: v.value,
+                label: v.label,
+                icon: <span aria-hidden>{v.icon}</span>,
+              }))}
+              onChange={setViewMode}
+              className="w-max min-w-full flex-nowrap md:ml-auto md:min-w-0"
+            />
+          </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

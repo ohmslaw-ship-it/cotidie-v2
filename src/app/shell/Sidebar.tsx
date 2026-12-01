@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { Kbd, Slider } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
+import { cn } from '@/lib/cn';
 import {
   PINNED_BY_SPACE,
   SPACES,
@@ -20,8 +21,16 @@ const FAVS = [
   { icon: '◐', label: 'Theme', path: '/settings/appearance', dot: true },
 ];
 
-export function Sidebar() {
-  const collapsed = useUiStore((s) => s.sidebarCollapsed);
+export function Sidebar({
+  className,
+  onNavigate,
+  forceExpanded = false,
+}: {
+  className?: string;
+  onNavigate?: () => void;
+  forceExpanded?: boolean;
+}) {
+  const collapsed = useUiStore((s) => s.sidebarCollapsed) && !forceExpanded;
   const spaceId = useUiStore((s) => s.spaceId);
   const spaceIndex = useUiStore((s) => s.spaceIndex);
   const setSpace = useUiStore((s) => s.setSpace);
@@ -31,9 +40,11 @@ export function Sidebar() {
   const patchSettings = useThemeStore((s) => s.patchSettings);
   const navigate = useNavigate();
 
+  const afterNav = () => onNavigate?.();
+
   if (collapsed) {
     return (
-      <aside className="hidden min-h-0 md:flex md:flex-col md:items-center md:py-3">
+      <aside className={cn('hidden min-h-0 md:flex md:flex-col md:items-center md:py-3', className)}>
         <button
           type="button"
           onClick={toggleSidebar}
@@ -51,7 +62,10 @@ export function Sidebar() {
 
   return (
     <aside
-      className="hidden min-h-0 flex-col gap-[calc(0.85rem*var(--d))] rounded-shell p-3 px-2.5 transition-colors duration-350 md:flex"
+      className={cn(
+        'flex min-h-0 flex-col gap-[calc(0.85rem*var(--d))] rounded-shell p-3 px-2.5 transition-colors duration-350',
+        className ?? 'hidden md:flex',
+      )}
       style={{
         background: `color-mix(in srgb, var(--ac) var(--wash), var(--sb))`,
       }}
@@ -72,6 +86,7 @@ export function Sidebar() {
           </button>
           <Link
             to="/settings/appearance"
+            onClick={afterNav}
             className="grid size-[1.7rem] place-items-center rounded-md text-tx-3 hover:bg-tx/10 hover:text-tx"
             aria-label="Settings"
           >
@@ -95,6 +110,7 @@ export function Sidebar() {
           <Link
             key={f.label}
             to={f.path}
+            onClick={afterNav}
             className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-tx/[0.07] text-lg text-tx-2 transition-colors hover:bg-tx/[0.12] hover:text-tx"
             title={f.label}
           >
@@ -170,6 +186,7 @@ export function Sidebar() {
               onClick={() => {
                 setSpace(j);
                 void navigate('/today');
+                afterNav();
               }}
               className={
                 j === spaceIndex

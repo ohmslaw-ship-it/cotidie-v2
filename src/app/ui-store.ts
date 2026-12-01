@@ -6,12 +6,14 @@ export type ViewMode = 'bento' | 'board' | 'graph' | 'gallery' | 'table';
 
 interface UiState {
   sidebarCollapsed: boolean;
+  mobileDrawerOpen: boolean;
   spaceId: SpaceId;
   spaceIndex: number;
   viewMode: ViewMode;
   commandOpen: boolean;
   toast: string | null;
   toggleSidebar: () => void;
+  setMobileDrawerOpen: (open: boolean) => void;
   setSpace: (index: number) => void;
   nextSpace: () => void;
   prevSpace: () => void;
@@ -25,6 +27,7 @@ const SPACE_ORDER: SpaceId[] = ['life', 'jobs', 'body'];
 
 export const useUiStore = create<UiState>((set, get) => ({
   sidebarCollapsed: false,
+  mobileDrawerOpen: false,
   spaceId: 'life',
   spaceIndex: 0,
   viewMode: 'bento',
@@ -32,6 +35,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   toast: null,
 
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+
+  setMobileDrawerOpen: (open) => set({ mobileDrawerOpen: open }),
 
   setSpace: (index) => {
     const id = SPACE_ORDER[index];
