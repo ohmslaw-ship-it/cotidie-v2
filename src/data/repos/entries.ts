@@ -28,12 +28,19 @@ const updateSchema = entrySchema
 
 const dailySaveLocks = new Map<string, Promise<Entry | null>>();
 
-export type EntryWriteMeta = { clientId: string };
+export type EntryWriteMeta = { clientId: string; forceAfterRev?: number };
 
-function bumpEntryWrite(row: Entry, clientId: string): Pick<Entry, 'clientId' | 'rev' | 'updatedAt'> {
+function bumpEntryWrite(
+  row: Entry,
+  clientId: string,
+  forceAfterRev?: number,
+): Pick<Entry, 'clientId' | 'rev' | 'updatedAt'> {
+  const prev = row.rev ?? 0;
+  const next =
+    forceAfterRev != null ? Math.max(prev, forceAfterRev) + 1 : prev + 1;
   return {
     clientId,
-    rev: (row.rev ?? 0) + 1,
+    rev: next,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -98,7 +105,7 @@ export const entriesRepo = {
       content: content as Entry['content'],
       plainText,
       ...(meta
-        ? bumpEntryWrite(existing, meta.clientId)
+        ? bumpEntryWrite(existing, meta.clientId, meta.forceAfterRev)
         : touch()),
     };
     await db.entries.put(row);

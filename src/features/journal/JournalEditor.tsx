@@ -94,13 +94,21 @@ export function JournalEditor({
       createWikilinkSuggestion({
         spaceId,
         onQuery: async (q) => {
-          const hits = await search(q, { spaceId, limit: 8 });
-          return hits.map((h) => ({
-            id: h.id,
-            type: h.type,
-            title: h.title,
-            snippet: h.snippet.slice(0, 80),
-          }));
+          const hits = await search(q, { spaceId, limit: 12 });
+          const seen = new Set<string>();
+          return hits
+            .filter((h) => {
+              if (seen.has(h.id)) return false;
+              seen.add(h.id);
+              return true;
+            })
+            .slice(0, 8)
+            .map((h) => ({
+              id: h.id,
+              type: h.type,
+              title: h.title,
+              snippet: h.snippet.slice(0, 80),
+            }));
         },
         onPick: () => {},
         onStateChange: (st) => {

@@ -34,6 +34,7 @@ describe('JournalEntryList virtualization', () => {
           <JournalEntryList
             entries={entries}
             filter={{ query: '', tag: null, mood: null, from: null, to: null }}
+            onNavigate={() => {}}
           />
         </div>
       </MemoryRouter>,

@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 
 import type { Entry } from '@/data/types';
 import { cn } from '@/lib/cn';
@@ -29,9 +28,10 @@ type Props = {
   entries: Entry[];
   selectedDate: string;
   onMonthChange: (d: Date) => void;
+  onNavigate: (path: string) => void;
 };
 
-export function JournalCalendar({ month, entries, selectedDate, onMonthChange }: Props) {
+export function JournalCalendar({ month, entries, selectedDate, onMonthChange, onNavigate }: Props) {
   const byDate = useMemo(() => {
     const map = new Map<string, Entry[]>();
     for (const e of entries) {
@@ -77,7 +77,7 @@ export function JournalCalendar({ month, entries, selectedDate, onMonthChange }:
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[0.65rem] text-tx-3">
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => (
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
           <span key={d}>{d}</span>
         ))}
       </div>
@@ -89,9 +89,10 @@ export function JournalCalendar({ month, entries, selectedDate, onMonthChange }:
           const level = list.length ? heatLevel(words) : 0;
           const active = cell.date === selectedDate;
           return (
-            <Link
+            <button
               key={cell.date}
-              to={`/journal/${cell.date}`}
+              type="button"
+              onClick={() => onNavigate(`/journal/${cell.date}`)}
               className={cn(
                 'relative flex h-8 items-center justify-center rounded-md text-xs hover:bg-s2',
                 active && 'bg-s3 font-semibold text-tx',
@@ -104,7 +105,7 @@ export function JournalCalendar({ month, entries, selectedDate, onMonthChange }:
                   aria-hidden
                 />
               ) : null}
-            </Link>
+            </button>
           );
         })}
       </div>

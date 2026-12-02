@@ -34,6 +34,14 @@ import {
   shouldOfferConflictUi,
 } from '@/features/journal/journal-remote-sync';
 import { buildSaveTarget, type JournalSaveTarget } from '@/features/journal/save-target';
+import { resolveBroadcastEntryUpdate } from '@/features/journal/journal-bc';
+import {
+  clearDraft,
+  isDraftNewerThanEntry,
+  readDraft,
+  writeDraft,
+} from '@/features/journal/journal-draft';
+import { presentationForSession } from '@/features/journal/journal-presentation';
 import {
   buildSessionKey,
   monthFromYmd,
@@ -138,13 +146,21 @@ export function JournalPage() {
   const prevSessionKey = useRef(sessionKey);
   const bcRef = useRef<BroadcastChannel | null>(null);
   const [remoteConflict, setRemoteConflict] = useState<Entry | null>(null);
+  const forceAfterRevRef = useRef<number | undefined>(undefined);
 
-  const selectedDate = targetDate ?? liveEntry?.date ?? todayYmd();
+  const routeDate = targetDate ?? todayYmd();
+
+  if (loadedSession.current !== null && loadedSession.current !== sessionKey) {
+    loadedSession.current = null;
+  }
+
+  const visibleEditor = presentationForSession(sessionKey, loadedSession.current, editorState);
+
   const [browseMonth, setBrowseMonth] = useState<Date | null>(null);
-  const calendarMonth = browseMonth ?? monthFromYmd(selectedDate);
+  const calendarMonth = browseMonth ?? monthFromYmd(routeDate);
   useEffect(() => {
     setBrowseMonth(null);
-  }, [selectedDate]);
+  }, [routeDate]);
 
   const bindSaveTarget = useCallback(
     (entryId: string | null) => {
@@ -153,12 +169,12 @@ export function JournalPage() {
         return;
       }
       saveTargetRef.current = buildSaveTarget(sessionKey, spaceId, {
-        date: selectedDate,
+        date: routeDate,
         freeId,
         entryId,
       });
     },
-    [spaceId, sessionKey, selectedDate, freeId],
+    [spaceId, sessionKey, routeDate, freeId],
   );
 
   useEffect(() => {
@@ -202,14 +218,33 @@ export function JournalPage() {
       return;
     }
     if (freeId && liveEntry && liveEntry.id !== freeId) return;
-    const next = stateFromEntry(liveEntry ?? null);
+    let next = stateFromEntry(liveEntry ?? null);
+    let resumeDraft: ReturnType<typeof readDraft> = null;
+    const draft = readDraft(sessionKey);
+    if (draft && isDraftNewerThanEntry(draft, liveEntry?.updatedAt)) {
+      resumeDraft = draft;
+      next = {
+        ...next,
+        title: draft.payload.title,
+        content: draft.payload.content,
+        mood: draft.payload.mood ?? next.mood,
+        energy: draft.payload.energy ?? next.energy,
+        tags: draft.payload.tags.length ? draft.payload.tags : next.tags,
+      };
+      payloadRef.current = { ...draft.payload };
+      dirtyRef.current = true;
+    } else {
+      dirtyRef.current = false;
+    }
     loadedSession.current = sessionKey;
     typing.current = false;
-    dirtyRef.current = false;
     lastSavedRev.current = liveEntry?.rev ?? 0;
     setEditorState(next);
     bindSaveTarget(next.entryId);
     setSaveStatus('idle');
+    if (resumeDraft && saveTargetRef.current) {
+      void persistTargetRef.current?.(saveTargetRef.current, resumeDraft.payload);
+    }
   }, [liveEntry, sessionKey, spaceId, setSaveStatus, bindSaveTarget, freeId, targetDate]);
 
   useEffect(() => {
@@ -247,15 +282,47 @@ export function JournalPage() {
     const ch = new BroadcastChannel(JOURNAL_BC);
     bcRef.current = ch;
     ch.onmessage = (ev) => {
-      const data = ev.data as { type?: string; clientId?: string; entryId?: string } | null;
-      if (data?.type !== 'entry-updated' || data.clientId === clientId) return;
-      if (data.entryId && editorState.entryId && data.entryId !== editorState.entryId) return;
+      const data = ev.data as {
+        type?: string;
+        clientId?: string;
+        entryId?: string;
+        rev?: number;
+      } | null;
+      if (data?.type !== 'entry-updated' || !data.entryId || data.rev == null) return;
+      const action = resolveBroadcastEntryUpdate(
+        {
+          type: 'entry-updated',
+          entryId: data.entryId,
+          rev: data.rev,
+          clientId: data.clientId ?? '',
+        },
+        {
+          clientId,
+          dirty: dirtyRef.current,
+          entryId: editorState.entryId,
+          remoteConflict: remoteConflict != null,
+        },
+      );
+      if (action === 'ignore') return;
+      void db.entries.get(data.entryId).then((row) => {
+        if (!row) return;
+        if (action === 'apply' && loadedSession.current === sessionKey) {
+          setEditorState(stateFromEntry(row));
+          lastSavedRev.current = row.rev ?? 0;
+          dirtyRef.current = false;
+          setRemoteConflict(null);
+          return;
+        }
+        if (action === 'conflict') {
+          setRemoteConflict(row);
+        }
+      });
     };
     return () => {
       ch.close();
       bcRef.current = null;
     };
-  }, [clientId, editorState.entryId]);
+  }, [clientId, editorState.entryId, remoteConflict, sessionKey]);
 
   const persistTargetRef = useRef<
     (target: JournalSaveTarget, payload: SavePayload) => Promise<Entry | null>
@@ -264,6 +331,12 @@ export function JournalPage() {
   const persistTarget = useCallback(
     async (target: JournalSaveTarget, payload: SavePayload) => {
       if (!target.spaceId) return null;
+      if (remoteConflict) return null;
+      if (target.sessionKey !== sessionKey) return null;
+      const writeMeta = {
+        clientId,
+        forceAfterRev: forceAfterRevRef.current,
+      };
       const substantive = hasSubstantiveContent(payload.content, payload.title);
       const moodOrMeta = payload.mood != null || payload.energy != null;
 
@@ -282,9 +355,16 @@ export function JournalPage() {
                 energy: payload.energy,
                 tags: payload.tags,
               },
-              { clientId },
+              writeMeta,
             );
+            forceAfterRevRef.current = undefined;
             void snapshotsRepo.maybeSnapshot(row.id, payload.title, payload.content);
+            bcRef.current?.postMessage({
+              type: 'entry-updated',
+              entryId: row.id,
+              clientId,
+              rev: row.rev,
+            });
             setSaveStatus('saved', new Date().toISOString());
             return row;
           } catch (err) {
@@ -311,9 +391,10 @@ export function JournalPage() {
             energy: payload.energy,
             tags: payload.tags,
           },
-          { clientId },
+          writeMeta,
         );
         if (row) {
+          forceAfterRevRef.current = undefined;
           void snapshotsRepo.maybeSnapshot(row.id, payload.title, payload.content);
           bcRef.current?.postMessage({
             type: 'entry-updated',
@@ -332,7 +413,7 @@ export function JournalPage() {
         return null;
       }
     },
-    [liveEntry, setSaveStatus, clientId],
+    [liveEntry, setSaveStatus, clientId, remoteConflict, sessionKey],
   );
 
   persistTargetRef.current = persistTarget;
@@ -343,6 +424,7 @@ export function JournalPage() {
     const payload = payloadRef.current;
     const row = await persistTarget(target, payload);
     if (row && loadedSession.current === target.sessionKey) {
+      clearDraft(sessionKey);
       lastSavedRev.current = row.rev ?? lastSavedRev.current;
       dirtyRef.current = false;
       bindSaveTarget(row.id);
@@ -356,6 +438,14 @@ export function JournalPage() {
 
   const { schedule, flush } = useDebouncedSave(persist, AUTOSAVE_MS);
 
+  const navigateJournal = useCallback(
+    async (path: string) => {
+      await flush();
+      void navigate(path);
+    },
+    [flush, navigate],
+  );
+
   const queueSave = useCallback(
     (patch?: Partial<SavePayload>) => {
       const merged = {
@@ -366,6 +456,7 @@ export function JournalPage() {
         tags: patch?.tags ?? editorState.tags,
       };
       payloadRef.current = merged;
+      writeDraft(sessionKey, merged);
       bindSaveTarget(editorState.entryId);
       const target = saveTargetRef.current;
       if (!target || target.sessionKey !== sessionKey) return;
@@ -388,17 +479,11 @@ export function JournalPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && e.key === 'ArrowLeft' && targetDate) {
         e.preventDefault();
-        void (async () => {
-          await flush();
-          void navigate(`/journal/${addDays(targetDate, -1)}`);
-        })();
+        void navigateJournal(`/journal/${addDays(targetDate, -1)}`);
       }
       if (e.altKey && e.key === 'ArrowRight' && targetDate) {
         e.preventDefault();
-        void (async () => {
-          await flush();
-          void navigate(`/journal/${addDays(targetDate, 1)}`);
-        })();
+        void navigateJournal(`/journal/${addDays(targetDate, 1)}`);
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
@@ -415,19 +500,21 @@ export function JournalPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate, targetDate, flush, focusMode, setFocusMode]);
+  }, [navigateJournal, targetDate, flush, navigate, focusMode, setFocusMode]);
 
   useEffect(() => () => void flush(), [flush]);
 
-  const words = wordCount(editorState.content, editorState.title);
+  const words = wordCount(visibleEditor.content, visibleEditor.title);
   const showPrompt =
-    !promptDismissed && !hasSubstantiveContent(editorState.content, editorState.title);
+    !promptDismissed && !hasSubstantiveContent(visibleEditor.content, visibleEditor.title);
 
   return (
     <div
       className={cn(
-        'grid h-full min-h-0 w-full gap-3',
-        focusMode ? 'grid-cols-1' : 'max-lg:grid-cols-1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_17.5rem]',
+        'grid h-full min-h-0 w-full gap-3 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
+        focusMode
+          ? 'grid-cols-1'
+          : 'max-lg:grid-cols-1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_17.5rem]',
       )}
     >
       {!focusMode ? (
@@ -441,20 +528,23 @@ export function JournalPage() {
           <JournalCalendar
             month={calendarMonth}
             entries={allEntries}
-            selectedDate={selectedDate}
+            selectedDate={routeDate}
             onMonthChange={setBrowseMonth}
+            onNavigate={(path) => void navigateJournal(path)}
           />
           <JournalEntryList
             entries={allEntries}
-            activeDate={selectedDate}
-            activeEntryId={editorState.entryId ?? undefined}
+            activeDate={routeDate}
+            activeEntryId={visibleEditor.entryId ?? undefined}
             filter={listFilter}
+            onNavigate={(path) => void navigateJournal(path)}
           />
         </aside>
       ) : null}
 
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-xl bg-s1">
-        <div className="mx-auto flex w-full min-h-0 max-w-[72ch] flex-1 flex-col px-4 py-4">
+        <div className="flex w-full min-h-0 flex-1 justify-center px-4 py-4">
+          <div className="flex w-full min-h-0 max-w-[72ch] flex-1 flex-col">
           <header className="mb-2 flex flex-wrap items-center gap-3 text-sm text-tx-3">
             <span className="rounded-full bg-s2 px-2 py-0.5 text-xs">✎ Journal</span>
             <span>
@@ -502,7 +592,13 @@ export function JournalPage() {
                 dirtyRef.current = false;
                 setRemoteConflict(null);
               }}
-              onKeepMine={() => setRemoteConflict(null)}
+              onKeepMine={() => {
+                if (remoteConflict?.rev != null) {
+                  forceAfterRevRef.current = remoteConflict.rev;
+                }
+                setRemoteConflict(null);
+                void flush();
+              }}
             />
           ) : null}
 
@@ -511,8 +607,8 @@ export function JournalPage() {
               key={sessionKey}
               sessionKey={sessionKey}
               spaceId={spaceId}
-              title={editorState.title}
-              content={editorState.content}
+              title={visibleEditor.title}
+              content={visibleEditor.content}
               wordMeta={`${formatWordCount(words)} · ~${journalReadingMinutes(words)} min read`}
               editable
               onFocusChange={(focused) => {
@@ -530,15 +626,17 @@ export function JournalPage() {
               bridgeRef={editorBridge}
               focusMode={focusMode}
               typewriterScroll={typewriterScroll}
-              journalDate={selectedDate}
+              journalDate={routeDate}
             />
           </Suspense>
+          </div>
         </div>
       </main>
 
       {!focusMode && railOpen ? (
-        <div className="min-h-0 w-[17.5rem] shrink-0 overflow-hidden rounded-xl bg-s1 max-lg:max-h-80 max-lg:w-full">
+        <div className="min-h-0 w-[17.5rem] shrink-0 overflow-auto rounded-xl bg-s1 max-lg:max-h-80 max-lg:w-full max-md:pb-2">
           <JournalRail
+            onNavigate={(path) => void navigateJournal(path)}
             entry={
               liveEntry === undefined
                 ? null
@@ -547,7 +645,7 @@ export function JournalPage() {
                     ? ({
                         id: editorState.entryId,
                         spaceId,
-                        date: selectedDate,
+                        date: routeDate,
                         kind: freeId ? 'free' : 'daily',
                         title: editorState.title,
                         content: editorState.content as Entry['content'],

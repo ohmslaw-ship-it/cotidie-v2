@@ -22,10 +22,10 @@ describe('journal remote sync', () => {
     expect(shouldIgnoreLiveQueryUpdate({ clientId: 'tab-b', rev: 2 }, local)).toBe(true);
   });
 
-  it('does not auto-apply while focused with unsaved edits', () => {
-    const focused = { ...local, dirty: true, editorFocused: true };
-    expect(shouldAutoApplyRemote({ clientId: 'tab-b', rev: 5 }, focused)).toBe(false);
-    expect(shouldOfferConflictUi({ clientId: 'tab-b', rev: 5 }, focused)).toBe(true);
+  it('does not auto-apply with unsaved edits', () => {
+    const dirty = { ...local, dirty: true, editorFocused: false };
+    expect(shouldAutoApplyRemote({ clientId: 'tab-b', rev: 5 }, dirty)).toBe(false);
+    expect(shouldOfferConflictUi({ clientId: 'tab-b', rev: 5 }, dirty)).toBe(true);
   });
 
   it('auto-applies remote when clean', () => {

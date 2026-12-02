@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-
 import { useOnThisDayEntries } from '@/data/hooks';
 import type { Entry } from '@/data/types';
 import { formatWordCount, journalReadingMinutes } from '@/features/journal/format';
@@ -24,6 +22,7 @@ type Props = {
   onMood: (m: number) => void;
   onEnergy: (e: number | null) => void;
   onRestoreSnapshot: (content: unknown, title: string) => void;
+  onNavigate: (path: string) => void;
 };
 
 export function JournalRail({
@@ -34,6 +33,7 @@ export function JournalRail({
   onMood,
   onEnergy,
   onRestoreSnapshot,
+  onNavigate,
 }: Props) {
   const historyOpen = useJournalStore((s) => s.historyOpen);
   const setHistoryOpen = useJournalStore((s) => s.setHistoryOpen);
@@ -124,9 +124,13 @@ export function JournalRail({
           <ul className="space-y-2">
             {onThisDay.slice(0, 5).map((e) => (
               <li key={e.id}>
-                <Link to={`/journal/${e.date}`} className="text-accent hover:underline">
+                <button
+                  type="button"
+                  className="text-accent hover:underline"
+                  onClick={() => onNavigate(`/journal/${e.date}`)}
+                >
                   {e.date}
-                </Link>
+                </button>
                 <p className="truncate text-xs text-tx-3">{e.title}</p>
               </li>
             ))}
@@ -146,7 +150,11 @@ export function JournalRail({
                   c.deleted && 'opacity-60',
                 )}
               >
-                <Link to={c.href} className="flex items-start gap-2 hover:opacity-90">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(c.href)}
+                  className="flex w-full items-start gap-2 text-left hover:opacity-90"
+                >
                   <span className="text-sm" aria-hidden>
                     {linkTypeIcon(c.type)}
                   </span>
@@ -161,7 +169,7 @@ export function JournalRail({
                       <span className="mt-0.5 block truncate text-xs text-tx-3">{c.snippet}</span>
                     ) : null}
                   </span>
-                </Link>
+                </button>
               </li>
             ))}
           </ul>

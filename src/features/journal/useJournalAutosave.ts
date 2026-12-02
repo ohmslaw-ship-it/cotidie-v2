@@ -49,13 +49,23 @@ export function useDebouncedSave(
   useEffect(() => {
     const onBlur = () => void flush();
     const onBeforeUnload = () => {
-      if (pending.current) flush();
+      if (pending.current) void flush();
+    };
+    const onPageHide = () => {
+      if (pending.current) void flush();
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden' && pending.current) void flush();
     };
     window.addEventListener('blur', onBlur);
     window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('visibilitychange', onVis);
       if (timer.current) clearTimeout(timer.current);
     };
   }, [flush]);

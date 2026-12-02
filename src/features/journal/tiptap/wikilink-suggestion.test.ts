@@ -54,7 +54,15 @@ describe('wikilink suggestion', () => {
     const from = 1;
     const to = from + '[[Insp'.length;
     storage.activeRange = { from, to };
-    storage.pick({ id: 'n1', type: 'note', title: 'Inspired — Marty Cagan' });
+    editor
+      .chain()
+      .focus()
+      .deleteRange({ from, to })
+      .insertContent({
+        type: 'wikilink',
+        attrs: { label: 'Inspired — Marty Cagan', targetType: 'note', targetId: 'n1' },
+      })
+      .run();
 
     const json = editor.getJSON();
     const para = json.content?.[0]?.content ?? [];

@@ -1,7 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
-
 import type { Entry } from '@/data/types';
 import { cn } from '@/lib/cn';
 
@@ -44,9 +42,10 @@ type Props = {
   activeDate?: string;
   activeEntryId?: string;
   filter: Parameters<typeof filterEntries>[1];
+  onNavigate: (path: string) => void;
 };
 
-export function JournalEntryList({ entries, activeDate, activeEntryId, filter }: Props) {
+export function JournalEntryList({ entries, activeDate, activeEntryId, filter, onNavigate }: Props) {
   const parentRef = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => filterEntries(entries, filter), [entries, filter]);
 
@@ -79,10 +78,11 @@ export function JournalEntryList({ entries, activeDate, activeEntryId, filter }:
                 transform: `translateY(${item.start}px)`,
               }}
             >
-              <Link
-                to={href}
+              <button
+                type="button"
+                onClick={() => onNavigate(href)}
                 className={cn(
-                  'flex flex-col gap-0.5 border-b border-line px-2 py-2 text-sm hover:bg-s2',
+                  'flex w-full flex-col gap-0.5 border-b border-line px-2 py-2 text-left text-sm hover:bg-s2',
                   active && 'bg-s3 text-tx',
                 )}
               >
@@ -93,7 +93,7 @@ export function JournalEntryList({ entries, activeDate, activeEntryId, filter }:
                 <span className="truncate text-xs text-tx-3">
                   {words} words · {e.title || 'Untitled'}
                 </span>
-              </Link>
+              </button>
             </div>
           );
         })}

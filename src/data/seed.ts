@@ -220,12 +220,17 @@ function generateSampleLinks(
 
 function expandNotes(base: typeof NOTE_CATALOG, spaceIds: Record<SpaceKey, string>): Note[] {
   const notes: Note[] = [];
+  const usedTitles = new Set<string>();
   for (let n = 0; n < 40; n++) {
     const src = base[n % base.length]!;
     const spaceId =
       src.space === 'jobs' ? spaceIds.jobs : src.space === 'body' ? spaceIds.body : spaceIds.life;
-    const variant = n >= base.length ? ` (${Math.floor(n / base.length) + 1})` : '';
-    const title = src.title + variant;
+    let title = src.title;
+    if (usedTitles.has(title)) {
+      const suffix = src.space === 'jobs' ? ' — notes' : src.space === 'body' ? ' — log' : ' — memo';
+      title = `${src.title}${suffix} ${n + 1}`;
+    }
+    usedTitles.add(title);
     const body = src.body;
     const content = body.includes('\n\n') ? tipTapDoc(body.split('\n\n')) : tipTapParagraph(body);
     notes.push({
@@ -420,11 +425,11 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
         return title;
       }
     }
-    const base = pool[h % pool.length]!;
-    let n = 2;
-    let fallback = `${base} · extra`;
+    let n = 1;
+    let fallback = `Focus block ${seed.slice(-6)}${n}`;
     while (used.has(fallback)) {
-      fallback = `${base} · extra ${n++}`;
+      n += 1;
+      fallback = `Focus block ${seed.slice(-6)}${n}`;
     }
     used.add(fallback);
     return fallback;

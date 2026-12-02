@@ -25,12 +25,12 @@ export function shouldOfferConflictUi(remote: RemoteEntryClock, local: LocalEdit
   if (isOwnWrite(remote, local)) return false;
   const rev = remote.rev ?? 0;
   if (rev <= local.lastSavedRev) return false;
-  if (local.dirty && local.editorFocused) return true;
+  if (local.dirty) return true;
   return rev > local.lastSavedRev;
 }
 
 export function shouldAutoApplyRemote(remote: RemoteEntryClock, local: LocalEditClock): boolean {
   if (shouldIgnoreLiveQueryUpdate(remote, local)) return false;
-  if (local.dirty && local.editorFocused) return false;
+  if (local.dirty) return false;
   return (remote.rev ?? 0) > local.lastSavedRev;
 }

@@ -15,6 +15,7 @@ import {
   useTodayEntry,
   useUpNextToday,
 } from '@/data/hooks';
+import { todayYmd } from '@/data/ids';
 import { tasksRepo } from '@/data/repos/tasks';
 import type { Task } from '@/data/types';
 import { formatWordCount } from '@/features/journal/format';
@@ -186,7 +187,7 @@ export function TodayBento() {
         ) : (
           <button
             type="button"
-            onClick={() => void navigate('/journal')}
+            onClick={() => void navigate(`/journal/${todayYmd()}`)}
             className="group flex min-h-0 flex-1 flex-col text-left"
           >
             <p className="text-tile-lead mb-2">
