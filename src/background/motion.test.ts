@@ -8,7 +8,7 @@ describe('background motion', () => {
     vi.restoreAllMocks();
   });
 
-  it('forces static when OS prefers reduced motion', () => {
+  it('forces still when OS prefers reduced motion', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
@@ -21,6 +21,6 @@ describe('background motion', () => {
     }));
     expect(
       effectiveBackgroundMotion({ ...DEFAULT_BACKGROUND_SETTINGS, motion: 'lively' }),
-    ).toBe('static');
+    ).toBe('still');
   });
 });

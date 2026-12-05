@@ -4,32 +4,43 @@ import { settingsRepo } from '@/data/repos/settings';
 import { useThemeStore } from '@/theme/store';
 
 import { applyBackgroundDocument } from './apply-document';
-import { nextBackgroundPresetId } from './presets';
-import { resolveBackgroundPalette, type ResolvedPalette } from './palette';
+import { resolveBackgroundPalette, spaceAccentHex, type ResolvedPalette } from './palette';
 import {
   BACKGROUND_SETTINGS_KEY,
   DEFAULT_BACKGROUND_SETTINGS,
   parseBackgroundSettings,
+  resetBackgroundSettings,
+  type BackgroundAdvanced,
+  type BackgroundKind,
   type BackgroundSettings,
 } from './schema';
+
+export type BackgroundSettingsPatch = Omit<Partial<BackgroundSettings>, 'advanced'> & {
+  advanced?: Partial<BackgroundAdvanced>;
+};
 
 interface BackgroundState {
   settings: BackgroundSettings;
   palette: ResolvedPalette;
   effectiveDim: number;
   hydrated: boolean;
-  patchSettings: (patch: Partial<BackgroundSettings>) => void;
-  nextPreset: () => void;
-  toggleStaticMotion: () => void;
+  journalEditorFocused: boolean;
+  patchSettings: (patch: BackgroundSettingsPatch) => void;
+  resetSettings: () => void;
+  cycleKind: () => void;
+  toggleStillMotion: () => void;
   hydrate: () => Promise<void>;
   syncPalette: (spaceName: string) => void;
   activeSpaceName: string;
   setActiveSpaceName: (name: string) => void;
+  setJournalEditorFocused: (focused: boolean) => void;
 }
 
 async function persist(settings: BackgroundSettings): Promise<void> {
   await settingsRepo.set(BACKGROUND_SETTINGS_KEY, settings);
 }
+
+const KIND_CYCLE: BackgroundKind[] = ['silk', 'aurora', 'particles', 'lightRays', 'solid'];
 
 function themeCtx(spaceName: string) {
   const theme = useThemeStore.getState();
@@ -41,9 +52,21 @@ function themeCtx(spaceName: string) {
   };
 }
 
+function maybeHarmonizeAccent(settings: BackgroundSettings, spaceName: string): void {
+  if (settings.colorMode !== 'followSpace') return;
+  const ctx = themeCtx(spaceName);
+  const accent = spaceAccentHex(spaceName, ctx.dark);
+  const theme = useThemeStore.getState();
+  if (theme.settings.accent !== accent) {
+    useThemeStore.getState().patchSettings({ accent });
+  }
+}
+
 function computeAndApply(settings: BackgroundSettings, spaceName: string): ResolvedPalette {
-  const palette = resolveBackgroundPalette(settings, themeCtx(spaceName));
-  const dim = applyBackgroundDocument(settings, palette, themeCtx(spaceName).textHex);
+  const ctx = themeCtx(spaceName);
+  const palette = resolveBackgroundPalette(settings, ctx);
+  const dim = applyBackgroundDocument(settings, palette, ctx.textHex);
+  maybeHarmonizeAccent(settings, spaceName);
   useBackgroundStore.setState({ palette, effectiveDim: dim });
   return palette;
 }
@@ -61,31 +84,40 @@ export const useBackgroundStore = create<BackgroundState>((set, get) => ({
   }),
   effectiveDim: DEFAULT_BACKGROUND_SETTINGS.dim,
   hydrated: false,
+  journalEditorFocused: false,
   activeSpaceName: 'Life',
 
   setActiveSpaceName: (name) => set({ activeSpaceName: name }),
 
+  setJournalEditorFocused: (journalEditorFocused) => set({ journalEditorFocused }),
+
   patchSettings: (patch) => {
-    const settings = { ...get().settings, ...patch };
+    const settings: BackgroundSettings = {
+      ...get().settings,
+      ...patch,
+      advanced: { ...get().settings.advanced, ...patch.advanced },
+    };
     const spaceName = currentSpaceName();
     computeAndApply(settings, spaceName);
     set({ settings });
     void persist(settings);
   },
 
-  nextPreset: () => {
-    const settings = {
-      ...get().settings,
-      colorMode: 'preset' as const,
-      preset: nextBackgroundPresetId(get().settings.preset),
-    };
+  resetSettings: () => {
+    const settings = resetBackgroundSettings();
     computeAndApply(settings, currentSpaceName());
     set({ settings });
     void persist(settings);
   },
 
-  toggleStaticMotion: () => {
-    const next = get().settings.motion === 'static' ? 'slow' : 'static';
+  cycleKind: () => {
+    const idx = KIND_CYCLE.indexOf(get().settings.kind);
+    const kind = KIND_CYCLE[(idx + 1) % KIND_CYCLE.length]!;
+    get().patchSettings({ kind });
+  },
+
+  toggleStillMotion: () => {
+    const next = get().settings.motion === 'still' ? 'calm' : 'still';
     get().patchSettings({ motion: next });
   },
 

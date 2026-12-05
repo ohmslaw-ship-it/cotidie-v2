@@ -6,13 +6,12 @@ export function prefersReducedMotion(): boolean {
 }
 
 export function effectiveBackgroundMotion(settings: BackgroundSettings): BackgroundMotion {
-  if (prefersReducedMotion()) return 'static';
+  if (prefersReducedMotion()) return 'still';
   return settings.motion;
 }
 
-export function motionSpeedMultiplier(motion: BackgroundMotion, speedSlider: number): number {
-  const base =
-    motion === 'static' ? 0 : motion === 'slow' ? 0.45 : 1.15;
-  const speedFactor = 0.35 + (speedSlider / 100) * 1.1;
-  return base * speedFactor;
+export function motionSpeedScale(motion: BackgroundMotion, intensity: number): number {
+  const base = motion === 'still' ? 0 : motion === 'calm' ? 0.42 : 1.1;
+  const intensityFactor = 0.35 + (intensity / 100) * 0.85;
+  return base * intensityFactor;
 }

@@ -50,6 +50,7 @@ import {
 } from '@/features/journal/journal-session';
 import { useJournalStore } from '@/features/journal/journal-store';
 import type { EditorBridge } from '@/features/journal/JournalEditor';
+import { useBackgroundStore } from '@/background/store';
 import type { SavePayload } from '@/features/journal/useJournalAutosave';
 import { useDebouncedSave, AUTOSAVE_MS } from '@/features/journal/useJournalAutosave';
 import { getTabClientId } from '@/lib/tab-client';
@@ -534,7 +535,7 @@ export function JournalPage() {
       )}
     >
       {!focusMode ? (
-        <aside className="flex min-h-0 flex-col gap-3 rounded-xl bg-s1 p-3 max-lg:max-h-64">
+        <aside className="glass-panel flex min-h-0 flex-col gap-3 rounded-xl bg-s1/0 p-3 max-lg:max-h-64">
           <Input
             placeholder="Search entries…"
             value={listFilter.query}
@@ -558,7 +559,7 @@ export function JournalPage() {
         </aside>
       ) : null}
 
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-tile bg-s1">
+      <main className="glass-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-tile bg-s1/0">
         <div className="header-accent-glow flex w-full min-h-0 flex-1 flex-col py-4">
           <div className="mx-auto flex w-full min-h-0 max-w-[68ch] flex-1 flex-col">
           <header className="mb-3 flex flex-wrap items-center gap-3 text-sm text-tx-3">
@@ -631,6 +632,7 @@ export function JournalPage() {
               editable
               onFocusChange={(focused) => {
                 editorFocusedRef.current = focused;
+                useBackgroundStore.getState().setJournalEditorFocused(focused);
               }}
               onTitleChange={(t) => {
                 setEditorState((s) => ({ ...s, title: t }));
@@ -652,7 +654,7 @@ export function JournalPage() {
       </main>
 
       {!focusMode && railOpen ? (
-        <div className="min-h-0 w-[17.5rem] shrink-0 overflow-auto rounded-tile bg-s1 max-lg:max-h-80 max-lg:w-full max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]">
+        <div className="glass-panel min-h-0 w-[17.5rem] shrink-0 overflow-auto rounded-tile bg-s1/0 max-lg:max-h-80 max-lg:w-full max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]">
           <JournalRail
             onNavigate={(path) => void navigateJournal(path)}
             entry={

@@ -308,15 +308,6 @@ export function AppearancePage() {
             ends={['soft', 'default', 'crisp']}
             onChange={(v) => patchSettings({ contrast: v / 100 })}
           />
-          <SurfaceRow
-            label="Sidebar wash"
-            value={settings.wash}
-            display={settings.wash === 11 ? '11 🔥' : String(settings.wash)}
-            min={0}
-            max={11}
-            ends={['off', '', '11']}
-            onChange={(v) => patchSettings({ wash: v })}
-          />
         </section>
 
         <section className="border-t border-line py-4">
@@ -491,10 +482,7 @@ function PreviewPanel() {
         background: 'var(--bg)',
       }}
     >
-      <div
-        className="flex flex-col gap-1 rounded-md p-2"
-        style={{ background: `color-mix(in srgb, var(--ac) var(--wash), var(--sb))` }}
-      >
+      <div className="glass-panel flex flex-col gap-1 rounded-md bg-sb/0 p-2">
         <i className="h-1.5 rounded-sm bg-tx/[0.22] not-italic" />
         <i className="h-1.5 rounded-sm bg-tx/[0.12] not-italic" />
         <i className="mt-auto h-1.5 w-2/5 rounded-sm bg-tx/[0.12] not-italic" />

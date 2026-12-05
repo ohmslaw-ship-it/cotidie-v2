@@ -5,7 +5,7 @@ import { useThemeStore } from '@/theme/store';
 import { lerpPalettes, resolveBackgroundPalette, type ResolvedPalette } from './palette';
 import type { BackgroundSettings } from './schema';
 
-const PALETTE_FADE_MS = 800;
+const PALETTE_FADE_MS = 600;
 
 export function useDisplayPalette(
   settings: BackgroundSettings,

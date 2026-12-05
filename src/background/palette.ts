@@ -2,8 +2,7 @@ import { converter, formatHex } from 'culori';
 
 import { H, mixHue } from '@/theme/color-math';
 
-import { getBackgroundPreset } from './presets';
-import type { BackgroundPresetId, BackgroundSettings } from './schema';
+import type { BackgroundSettings } from './schema';
 
 const toOklch = converter('oklch');
 
@@ -17,8 +16,14 @@ function shiftHue(hex: string, degrees: number, light = false): string {
   if (!ok || ok.h === undefined) return hex;
   const h = mixHue(ok.h, ok.h + degrees, 1);
   const l = light ? Math.min(0.92, (ok.l ?? 0.5) + 0.08) : Math.max(0.22, (ok.l ?? 0.5) - 0.12);
-  const c = Math.min(0.22, (ok.c ?? 0.12) * 1.05);
+  const c = Math.min(0.24, Math.max(0.12, (ok.c ?? 0.12) * 1.08));
   return formatHex({ mode: 'oklch', h, c, l }) ?? hex;
+}
+
+export function darkenForSilk(hex: string): string {
+  const ok = toOklch(hex);
+  if (!ok) return hex;
+  return formatHex({ mode: 'oklch', h: ok.h ?? 0, c: (ok.c ?? 0.1) * 0.85, l: Math.max(0.18, (ok.l ?? 0.5) * 0.42) }) ?? hex;
 }
 
 export function paletteFromAccent(accentHex: string, dark: boolean): ResolvedPalette {
@@ -26,26 +31,24 @@ export function paletteFromAccent(accentHex: string, dark: boolean): ResolvedPal
     base: dark ? H(toOklch(accentHex)?.h ?? 260, 8, 8) : H(toOklch(accentHex)?.h ?? 260, 6, 96),
     colors: [
       accentHex,
-      shiftHue(accentHex, 30, true),
-      shiftHue(accentHex, -30, true),
-      shiftHue(accentHex, 60, true),
-      shiftHue(accentHex, -60, true),
+      shiftHue(accentHex, 28, true),
+      shiftHue(accentHex, -28, true),
     ],
   };
 }
 
 const SPACE_PALETTES: Record<string, ResolvedPalette> = {
   life: {
-    base: '#1A1410',
-    colors: ['#F59E0B', '#FB7185', '#F97316', '#FBBF24'],
+    base: '#1A1218',
+    colors: ['#FBBF24', '#FB7185', '#F59E0B'],
   },
   job: {
     base: '#0A1220',
-    colors: ['#3B82F6', '#6366F1', '#14B8A6', '#22D3EE'],
+    colors: ['#60A5FA', '#6366F1', '#818CF8'],
   },
   body: {
     base: '#081410',
-    colors: ['#22C55E', '#84CC16', '#06B6D4', '#4ADE80'],
+    colors: ['#2DD4BF', '#22C55E', '#34D399'],
   },
 };
 
@@ -67,57 +70,8 @@ export function paletteForSpace(spaceName: string, dark: boolean): ResolvedPalet
   return raw;
 }
 
-type TimeSlot = 'dawn' | 'day' | 'dusk' | 'night';
-
-function timeSlot(hour: number): TimeSlot {
-  if (hour >= 5 && hour < 8) return 'dawn';
-  if (hour >= 8 && hour < 17) return 'day';
-  if (hour >= 17 && hour < 20) return 'dusk';
-  return 'night';
-}
-
-const TIME_PALETTES: Record<TimeSlot, ResolvedPalette> = {
-  dawn: { base: '#1A1520', colors: ['#F9A8D4', '#FDBA74', '#A78BFA', '#FDE68A'] },
-  day: { base: '#E8EEF8', colors: ['#60A5FA', '#38BDF8', '#A5B4FC', '#FDE047'] },
-  dusk: { base: '#1A1028', colors: ['#F472B6', '#FB923C', '#818CF8', '#FBBF24'] },
-  night: { base: '#060B14', colors: ['#312E81', '#1E3A8A', '#0E7490', '#4C1D95'] },
-};
-
-export function paletteForTimeOfDay(date = new Date(), dark: boolean): ResolvedPalette {
-  const slot = timeSlot(date.getHours());
-  const p = TIME_PALETTES[slot];
-  if (dark || slot === 'day') return p;
-  return {
-    base: '#F8FAFC',
-    colors: p.colors.map((c) => shiftHue(c, 0, true)),
-  };
-}
-
-export function paletteForCycle(
-  settings: BackgroundSettings,
-  dark: boolean,
-  now = Date.now(),
-): ResolvedPalette {
-  const minutes = settings.cycleMinutes;
-  const period = minutes * 60 * 1000;
-  const t = (now % period) / period;
-  const hue = t * 360;
-  const anchor = H(hue, dark ? 55 : 48, dark ? 62 : 58);
-  return paletteFromAccent(anchor, dark);
-}
-
-export function paletteForPreset(id: BackgroundPresetId, dark: boolean): ResolvedPalette {
-  const preset = getBackgroundPreset(id);
-  if (!dark) {
-    return {
-      base: '#F2F4F8',
-      colors: preset.colors.filter(Boolean).map((c) => shiftHue(c!, 0, true)) as string[],
-    };
-  }
-  return {
-    base: preset.base,
-    colors: preset.colors.filter(Boolean) as string[],
-  };
+export function spaceAccentHex(spaceName: string, dark: boolean): string {
+  return paletteForSpace(spaceName, dark).colors[0]!;
 }
 
 export function resolveBackgroundPalette(
@@ -126,26 +80,19 @@ export function resolveBackgroundPalette(
     accentHex: string;
     dark: boolean;
     spaceName: string;
-    now?: number;
   },
 ): ResolvedPalette {
   switch (settings.colorMode) {
-    case 'accent':
+    case 'followAccent':
       return paletteFromAccent(ctx.accentHex, ctx.dark);
-    case 'perSpace':
-      return paletteForSpace(ctx.spaceName, ctx.dark);
-    case 'timeOfDay':
-      return paletteForTimeOfDay(new Date(ctx.now ?? Date.now()), ctx.dark);
-    case 'cycle':
-      return paletteForCycle(settings, ctx.dark, ctx.now);
     case 'custom':
       return {
         base: ctx.dark ? '#0C0C10' : '#F6F7FA',
         colors: [...settings.customColors],
       };
-    case 'preset':
+    case 'followSpace':
     default:
-      return paletteForPreset(settings.preset, ctx.dark);
+      return paletteForSpace(ctx.spaceName, ctx.dark);
   }
 }
 

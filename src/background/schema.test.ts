@@ -18,9 +18,26 @@ describe('background settings schema', () => {
     expect(backgroundSettingsSchema.safeParse(bad).success).toBe(false);
   });
 
+  it('migrates legacy aurora settings without crashing', () => {
+    const migrated = parseBackgroundSettings({
+      pattern: 'mesh',
+      colorMode: 'perSpace',
+      motion: 'slow',
+      speed: 40,
+      intensity: 80,
+      blur: 20,
+      grain: 8,
+      dim: 25,
+      solidSurfaces: false,
+      customColors: ['#5B8CFF', '#7B6BFF', '#3DDCCE', '#1E293B'],
+    });
+    expect(migrated.kind).toBe('silk');
+    expect(migrated.colorMode).toBe('followSpace');
+    expect(migrated.motion).toBe('calm');
+    expect(migrated.customColors.length).toBeLessThanOrEqual(3);
+  });
+
   it('falls back to defaults for corrupt stored values', () => {
-    expect(parseBackgroundSettings({ pattern: 'not-a-pattern' })).toEqual(
-      DEFAULT_BACKGROUND_SETTINGS,
-    );
+    expect(parseBackgroundSettings({ kind: 'not-real' })).toEqual(DEFAULT_BACKGROUND_SETTINGS);
   });
 });

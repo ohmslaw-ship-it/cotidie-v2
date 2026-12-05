@@ -9,13 +9,13 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { useBackgroundStore } from '@/aurora/store';
+import { useBackgroundStore } from '@/background/store';
 import { Dialog } from '@/components/ui';
 import { Kbd } from '@/components/ui/Kbd';
 import { useUiStore } from '@/app/ui-store';
 import { pathForHit, search, type SearchHit } from '@/data/search';
 
-type PaletteAction = 'bgNextPreset';
+type PaletteAction = 'bgNextKind';
 
 const COMMANDS: Array<
   | { label: string; path: string; group: string }
@@ -28,7 +28,7 @@ const COMMANDS: Array<
   { label: 'Go to Graph', path: '/graph', group: 'Navigate' },
   { label: 'Appearance settings', path: '/settings/appearance', group: 'Navigate' },
   { label: 'Data settings', path: '/settings/data', group: 'Navigate' },
-  { label: 'Background: next preset', group: 'Appearance', action: 'bgNextPreset' },
+  { label: 'Background: next style', group: 'Appearance', action: 'bgNextKind' },
 ];
 
 type Row =
@@ -94,9 +94,9 @@ export function CommandPalette() {
       void navigate(pathForHit(row.hit));
       return;
     }
-    if (row.action === 'bgNextPreset') {
-      useBackgroundStore.getState().nextPreset();
-      showToast('Background · next preset');
+    if (row.action === 'bgNextKind') {
+      useBackgroundStore.getState().cycleKind();
+      showToast('Background · next style');
       return;
     }
     if (row.path) void navigate(row.path);

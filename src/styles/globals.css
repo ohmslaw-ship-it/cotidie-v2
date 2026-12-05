@@ -194,87 +194,29 @@
       var(--tile-shadow);
   }
 
-  @keyframes aurora-drift {
-    0%,
-    100% {
-      transform: translate(0, 0) scale(1);
-    }
-    50% {
-      transform: translate(4%, -3%) scale(1.06);
-    }
-  }
-
-  @keyframes aurora-ribbon {
-    0%,
-    100% {
-      transform: translateY(0) skewX(0deg);
-    }
-    50% {
-      transform: translateY(-4%) skewX(-4deg);
-    }
-  }
-
-  @keyframes aurora-wave {
-    0%,
-    100% {
-      transform: translateX(0) scaleY(1);
-    }
-    50% {
-      transform: translateX(-5%) scaleY(1.08);
-    }
-  }
-
-  @keyframes aurora-nebula {
-    0%,
-    100% {
-      transform: scale(1);
-      opacity: 0.65;
-    }
-    50% {
-      transform: scale(1.12);
-      opacity: 0.85;
-    }
-  }
-
-  .animate-aurora-drift {
-    animation: aurora-drift 22s ease-in-out infinite;
-  }
-
-  .animate-aurora-ribbon {
-    animation: aurora-ribbon 26s ease-in-out infinite;
-  }
-
-  .animate-aurora-wave {
-    animation: aurora-wave 18s ease-in-out infinite;
-  }
-
-  .animate-aurora-nebula {
-    animation: aurora-nebula 30s ease-in-out infinite;
-  }
-
-  html.glass-on:not(.glass-solid) .glass-panel:not(.bg-accent):not(.bg-inv) {
-    background: color-mix(in oklch, var(--s2) 64%, transparent) !important;
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  html.glass-on .glass-panel:not(.bg-accent):not(.bg-inv) {
+    background: color-mix(in oklch, var(--s2) 60%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
     border: 1px solid color-mix(in oklch, var(--tx) 10%, transparent);
     box-shadow:
       inset 0 1px 0 color-mix(in oklch, var(--inv) 10%, transparent),
       var(--tile-shadow);
   }
 
-  html.glass-on:not(.glass-solid) aside.glass-sidebar {
-    background: color-mix(in oklch, var(--sb) 70%, transparent) !important;
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  html.glass-on aside.glass-sidebar {
+    background: color-mix(in oklch, var(--sb) 60%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
     border: 1px solid color-mix(in oklch, var(--tx) 10%, transparent);
     box-shadow:
       inset 0 1px 0 color-mix(in oklch, var(--inv) 10%, transparent),
       0 10px 30px color-mix(in oklch, var(--shadow) 35%, transparent);
   }
 
-  html.light.glass-on:not(.glass-solid) .glass-panel:not(.bg-accent):not(.bg-inv),
-  html.light.glass-on:not(.glass-solid) aside.glass-sidebar {
-    background: color-mix(in oklch, var(--s1) 72%, transparent) !important;
+  html.light.glass-on .glass-panel:not(.bg-accent):not(.bg-inv),
+  html.light.glass-on aside.glass-sidebar {
+    background: color-mix(in oklch, white 65%, transparent) !important;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.55),
       var(--tile-shadow);
@@ -304,7 +246,7 @@
     color-scheme: light;
   }
 
-  html.aurora-on body {
+  html.app-bg-on body {
     background-color: transparent;
   }
 

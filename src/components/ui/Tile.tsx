@@ -23,9 +23,9 @@ const sizeGrid: Record<TileSize, string> = {
 };
 
 const variantClass: Record<TileVariant, string> = {
-  default: 'bg-s2 text-tx [&_.tile-muted]:text-tx-2',
+  default: 'bg-s2/0 text-tx [&_.tile-muted]:text-tx-2',
   accent: 'bg-accent text-accent-on',
-  emphasis: 'bg-s2 text-tx border border-line [&_.tile-muted]:text-tx-2',
+  emphasis: 'bg-s2/0 text-tx border border-line [&_.tile-muted]:text-tx-2',
   inverse: 'bg-inv text-inv-tx',
 };
 

@@ -60,6 +60,7 @@ type SlashItem = {
 type WikiPopup = { q: string; top: number; left: number; above: boolean };
 
 export function JournalEditor({
+  sessionKey,
   spaceId,
   title,
   content,
@@ -295,6 +296,16 @@ export function JournalEditor({
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editable, editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
+    const next = (content ?? emptyDoc) as object;
+    const current = editor.getJSON();
+    if (JSON.stringify(current) !== JSON.stringify(next)) {
+      editor.commands.setContent(structuredClone(next), { emitUpdate: false });
+    }
+  }, [editor, content, sessionKey]);
 
   useEffect(() => {
     const dom = editor?.view?.dom;

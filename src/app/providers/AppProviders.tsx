@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { subscribeThemePaletteResync } from '@/aurora/store';
+import { subscribeThemePaletteResync } from '@/background/store';
 import { initDataLayer } from '@/data/init';
 import { useThemeStore } from '@/theme/store';
 

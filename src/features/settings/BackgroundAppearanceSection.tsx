@@ -1,103 +1,129 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 
-import { SegmentedControl, Select, Slider, Switch } from '@/components/ui';
-import { AuroraFallback } from '@/aurora/AuroraFallback';
-import { effectiveBackgroundMotion } from '@/aurora/motion';
-import { BACKGROUND_PALETTE_PRESETS } from '@/aurora/presets';
-import { useDisplayPalette } from '@/aurora/use-display-palette';
-import { useBackgroundStore } from '@/aurora/store';
+import { useBackgroundStore } from '@/background/store';
+import { effectiveBackgroundMotion } from '@/background/motion';
+import { useDisplayPalette } from '@/background/use-display-palette';
+import { buildAuroraProps, buildLightRaysProps, buildParticlesProps, buildSilkProps } from '@/background/build-props';
 import type {
   BackgroundColorMode,
+  BackgroundKind,
   BackgroundMotion,
-  BackgroundPattern,
-  BackgroundPresetId,
-} from '@/aurora/schema';
+} from '@/background/schema';
+import { SegmentedControl, Slider, Select } from '@/components/ui';
 import { useUiStore } from '@/app/ui-store';
 import { useSpace } from '@/data/hooks';
+import { useThemeStore } from '@/theme/store';
+
+const PreviewSilk = lazy(() =>
+  import('@/components/backgrounds/Silk').then((m) => ({ default: m.default })),
+);
+const PreviewAurora = lazy(() =>
+  import('@/components/backgrounds/Aurora').then((m) => ({ default: m.default })),
+);
+const PreviewParticles = lazy(() =>
+  import('@/components/backgrounds/Particles').then((m) => ({ default: m.default })),
+);
+const PreviewLightRays = lazy(() =>
+  import('@/components/backgrounds/LightRays').then((m) => ({ default: m.default })),
+);
 
 export function BackgroundAppearanceSection() {
-  const { settings, patchSettings } = useBackgroundStore();
+  const { settings, patchSettings, resetSettings, effectiveDim } = useBackgroundStore();
   const showToast = useUiStore((s) => s.showToast);
   const spaceId = useUiStore((s) => s.spaceId);
   const space = useSpace(spaceId);
   const spaceName = space?.name ?? 'Life';
   const palette = useDisplayPalette(settings, spaceName);
   const motion = effectiveBackgroundMotion(settings);
-  const effectiveDim = useBackgroundStore((s) => s.effectiveDim);
+  const dark = useThemeStore((s) => s.tokens.dark);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const presetOptions = useMemo(
-    () => BACKGROUND_PALETTE_PRESETS.map((p) => ({ value: p.id, label: p.name })),
-    [],
+  const previewRuntime = useMemo(
+    () => ({ lightMode: !dark, paused: motion === 'still', journalFocused: false }),
+    [dark, motion],
   );
+
+  const preview = useMemo(() => {
+    switch (settings.kind) {
+      case 'silk':
+        return (
+          <PreviewSilk {...buildSilkProps(settings, palette, motion, previewRuntime)} className="absolute inset-0" />
+        );
+      case 'aurora':
+        return (
+          <PreviewAurora {...buildAuroraProps(settings, palette, motion, previewRuntime)} className="absolute inset-0" />
+        );
+      case 'particles':
+        return (
+          <PreviewParticles
+            {...buildParticlesProps(settings, palette, motion, previewRuntime)}
+            className="absolute inset-0"
+          />
+        );
+      case 'lightRays':
+        return (
+          <PreviewLightRays
+            {...buildLightRaysProps(settings, palette, motion, previewRuntime)}
+            className="absolute inset-0"
+          />
+        );
+      case 'solid':
+        return <div className="absolute inset-0" style={{ background: palette.base }} />;
+      default:
+        return null;
+    }
+  }, [settings, palette, motion, previewRuntime]);
 
   return (
     <section className="border-t border-line py-4">
       <h3 className="text-[0.9rem] font-semibold">Background</h3>
       <p className="mb-3 text-[0.76rem] text-tx-3">
-        Aurora canvas behind the shell — glass surfaces show it through.
+        React Bits canvases behind the shell — frosted surfaces show them through.
       </p>
 
       <div className="relative mb-4 overflow-hidden rounded-[0.9rem] border border-line">
-        <MotionPreview pattern={settings.pattern} motion={motion} palette={palette} />
+        <div className="relative h-[10rem] min-[1900px]:h-[12rem]">
+          <Suspense fallback={<div className="absolute inset-0 bg-[var(--app-bg-base)]" />}>
+            {preview}
+          </Suspense>
+        </div>
         <div
-          className="absolute inset-0 bg-bg"
+          className="pointer-events-none absolute inset-0 bg-bg"
           style={{ opacity: effectiveDim / 100 }}
           aria-hidden
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg/80 to-transparent" />
       </div>
 
-      <SegmentedControl<BackgroundPattern>
+      <SegmentedControl<BackgroundKind>
         className="mb-3"
-        value={settings.pattern}
+        value={settings.kind}
         options={[
+          { value: 'silk', label: 'Silk' },
           { value: 'aurora', label: 'Aurora' },
-          { value: 'mesh', label: 'Mesh' },
-          { value: 'waves', label: 'Waves' },
-          { value: 'nebula', label: 'Nebula' },
-          { value: 'off', label: 'Off' },
+          { value: 'particles', label: 'Particles' },
+          { value: 'lightRays', label: 'Light Rays' },
+          { value: 'solid', label: 'Solid' },
         ]}
-        onChange={(pattern) => {
-          patchSettings({ pattern });
-          showToast(`Background · ${pattern}`);
+        onChange={(kind) => {
+          patchSettings({ kind });
+          showToast(`Background · ${kind}`);
         }}
       />
 
       <div className="grid gap-3 py-2 text-[0.84rem]">
         <label className="flex flex-wrap items-center justify-between gap-2">
-          <span>Colour mode</span>
+          <span>Colours</span>
           <Select
             value={settings.colorMode}
             onChange={(e) => patchSettings({ colorMode: e.target.value as BackgroundColorMode })}
-            aria-label="Background colour mode"
+            aria-label="Background colours"
           >
-            <option value="perSpace">Per Space</option>
-            <option value="accent">Follow accent</option>
-            <option value="timeOfDay">Time of day</option>
-            <option value="cycle">Cycle</option>
-            <option value="preset">Preset</option>
+            <option value="followSpace">Follow Space</option>
+            <option value="followAccent">Follow accent</option>
             <option value="custom">Custom</option>
           </Select>
         </label>
-
-        {settings.colorMode === 'preset' ? (
-          <label className="flex flex-wrap items-center justify-between gap-2">
-            <span>Preset</span>
-            <Select
-              value={settings.preset}
-              onChange={(e) =>
-                patchSettings({ preset: e.target.value as BackgroundPresetId })
-              }
-              aria-label="Background preset"
-            >
-              {presetOptions.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ) : null}
 
         {settings.colorMode === 'custom' ? (
           <div className="flex flex-wrap gap-2">
@@ -117,18 +143,20 @@ export function BackgroundAppearanceSection() {
                 <span className="font-mono text-[0.68rem] text-tx-3">{c}</span>
               </label>
             ))}
+            {settings.customColors.length < 3 ? (
+              <button
+                type="button"
+                className="rounded-md border border-line px-2 py-1 text-[0.76rem] text-tx-2 hover:bg-s2"
+                onClick={() =>
+                  patchSettings({
+                    customColors: [...settings.customColors, '#A78BFA'],
+                  })
+                }
+              >
+                + colour
+              </button>
+            ) : null}
           </div>
-        ) : null}
-
-        {settings.colorMode === 'cycle' ? (
-          <SliderRow
-            label="Cycle period (minutes)"
-            value={settings.cycleMinutes}
-            min={5}
-            max={180}
-            display={`${settings.cycleMinutes}m`}
-            onChange={(cycleMinutes) => patchSettings({ cycleMinutes })}
-          />
         ) : null}
       </div>
 
@@ -136,21 +164,13 @@ export function BackgroundAppearanceSection() {
         className="mb-3"
         value={settings.motion}
         options={[
-          { value: 'static', label: 'Static' },
-          { value: 'slow', label: 'Slow' },
+          { value: 'still', label: 'Still' },
+          { value: 'calm', label: 'Calm' },
           { value: 'lively', label: 'Lively' },
         ]}
-        onChange={(motion) => patchSettings({ motion })}
+        onChange={(m) => patchSettings({ motion: m })}
       />
 
-      <SliderRow
-        label="Speed"
-        value={settings.speed}
-        min={0}
-        max={100}
-        display={`${settings.speed}%`}
-        onChange={(speed) => patchSettings({ speed })}
-      />
       <SliderRow
         label="Intensity"
         value={settings.intensity}
@@ -158,22 +178,6 @@ export function BackgroundAppearanceSection() {
         max={100}
         display={`${settings.intensity}%`}
         onChange={(intensity) => patchSettings({ intensity })}
-      />
-      <SliderRow
-        label="Blur"
-        value={settings.blur}
-        min={0}
-        max={100}
-        display={`${settings.blur}%`}
-        onChange={(blur) => patchSettings({ blur })}
-      />
-      <SliderRow
-        label="Grain"
-        value={settings.grain}
-        min={0}
-        max={100}
-        display={`${settings.grain}%`}
-        onChange={(grain) => patchSettings({ grain })}
       />
       <SliderRow
         label="Dim behind content"
@@ -184,19 +188,97 @@ export function BackgroundAppearanceSection() {
         onChange={(dim) => patchSettings({ dim })}
       />
 
-      <div className="mt-2 flex items-center justify-between gap-4 py-2 text-[0.84rem]">
-        <span>
-          Solid surfaces
-          <small className="mt-0.5 block text-[0.72rem] text-tx-3">
-            Turn off frosted glass over the background
-          </small>
-        </span>
-        <Switch
-          checked={settings.solidSurfaces}
-          onCheckedChange={(solidSurfaces) => patchSettings({ solidSurfaces })}
-          aria-label="Solid surfaces"
-        />
-      </div>
+      <details
+        className="mt-3"
+        open={advancedOpen}
+        onToggle={(e) => setAdvancedOpen((e.target as HTMLDetailsElement).open)}
+      >
+        <summary className="cursor-pointer text-[0.84rem] font-medium text-tx-2 hover:text-tx">
+          Advanced
+        </summary>
+        <div className="space-y-2 pt-2 text-[0.84rem]">
+          {settings.kind === 'silk' ? (
+            <>
+              <SliderRow
+                label="Silk scale"
+                value={Math.round(settings.advanced.silkScale * 100)}
+                min={80}
+                max={220}
+                display={settings.advanced.silkScale.toFixed(2)}
+                onChange={(v) => patchSettings({ advanced: { silkScale: v / 100 } })}
+              />
+              <SliderRow
+                label="Silk noise"
+                value={settings.advanced.silkNoise}
+                min={0}
+                max={100}
+                display={`${settings.advanced.silkNoise}%`}
+                onChange={(silkNoise) => patchSettings({ advanced: { silkNoise } })}
+              />
+            </>
+          ) : null}
+          {settings.kind === 'particles' ? (
+            <>
+              <SliderRow
+                label="Particle count"
+                value={settings.advanced.particleCount}
+                min={80}
+                max={120}
+                display={String(settings.advanced.particleCount)}
+                onChange={(particleCount) => patchSettings({ advanced: { particleCount } })}
+              />
+              <SliderRow
+                label="Particle size"
+                value={settings.advanced.particleSize}
+                min={0}
+                max={100}
+                display={`${settings.advanced.particleSize}%`}
+                onChange={(particleSize) => patchSettings({ advanced: { particleSize } })}
+              />
+            </>
+          ) : null}
+          {settings.kind === 'lightRays' ? (
+            <>
+              <SliderRow
+                label="Ray spread"
+                value={settings.advanced.raySpread}
+                min={0}
+                max={100}
+                display={`${settings.advanced.raySpread}%`}
+                onChange={(raySpread) => patchSettings({ advanced: { raySpread } })}
+              />
+              <SliderRow
+                label="Ray length"
+                value={settings.advanced.rayLength}
+                min={0}
+                max={100}
+                display={`${settings.advanced.rayLength}%`}
+                onChange={(rayLength) => patchSettings({ advanced: { rayLength } })}
+              />
+            </>
+          ) : null}
+          {settings.kind === 'aurora' ? (
+            <SliderRow
+              label="Aurora blend"
+              value={settings.advanced.auroraBlend}
+              min={0}
+              max={100}
+              display={`${settings.advanced.auroraBlend}%`}
+              onChange={(auroraBlend) => patchSettings({ advanced: { auroraBlend } })}
+            />
+          ) : null}
+          <button
+            type="button"
+            className="mt-2 text-[0.8rem] text-tx-2 underline hover:text-tx"
+            onClick={() => {
+              resetSettings();
+              showToast('Background reset to defaults');
+            }}
+          >
+            Reset to defaults
+          </button>
+        </div>
+      </details>
     </section>
   );
 }
@@ -228,24 +310,6 @@ function SliderRow({
         aria-label={label}
       />
       <span className="text-right font-mono text-[0.7rem] text-tx-3">{display}</span>
-    </div>
-  );
-}
-
-function MotionPreview({
-  pattern,
-  motion,
-  palette,
-}: {
-  pattern: BackgroundPattern;
-  motion: BackgroundMotion;
-  palette: ReturnType<typeof useDisplayPalette>;
-}) {
-  return (
-    <div className="relative h-[10rem] min-[1900px]:h-[12rem]">
-      <div className="absolute inset-0 scale-100">
-        <AuroraFallback embedded pattern={pattern} motion={motion} palette={palette} />
-      </div>
     </div>
   );
 }

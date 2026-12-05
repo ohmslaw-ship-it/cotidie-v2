@@ -1,4 +1,4 @@
-import { useBackgroundStore } from '@/aurora/store';
+import { useBackgroundStore } from '@/background/store';
 import { useUiStore } from '@/app/ui-store';
 
 import { readActiveSpaceId } from './active-space';

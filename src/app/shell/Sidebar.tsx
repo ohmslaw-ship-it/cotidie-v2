@@ -1,14 +1,12 @@
 import { BookOpen, ChevronLeft, Check, Circle, Play, Plus, Search, Settings } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Kbd, Slider } from '@/components/ui';
+import { Kbd } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { useAllTasksDueToday, useNotes, useSpaces } from '@/data/hooks';
 import { SpaceIconPicker } from '@/features/spaces/SpaceIconPicker';
-import { useThemeStore } from '@/theme/store';
-
 const FAVS: {
   icon: string;
   label: string;
@@ -40,8 +38,6 @@ export function Sidebar({
   const setSpace = useUiStore((s) => s.setSpace);
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
-  const wash = useThemeStore((s) => s.settings.wash);
-  const patchSettings = useThemeStore((s) => s.patchSettings);
   const navigate = useNavigate();
 
   const spaces = useSpaces() ?? [];
@@ -75,9 +71,6 @@ export function Sidebar({
         'glass-sidebar flex min-h-0 flex-col gap-3 rounded-shell p-3 transition-colors duration-350',
         className ?? 'hidden md:flex',
       )}
-      style={{
-        background: `color-mix(in srgb, var(--ac) var(--wash), var(--sb))`,
-      }}
     >
       <div className="flex items-center gap-2">
         <span className="grid size-[1.4rem] place-items-center rounded-chip bg-accent text-xs font-semibold text-accent-on">
@@ -215,22 +208,6 @@ export function Sidebar({
       </ul>
 
       <div className="mt-auto flex flex-col gap-3">
-        <div
-          className="flex items-center gap-2 px-2 text-xs text-tx-3"
-          title="Arc-style colour dial: subtle wash up to 11"
-        >
-          <span>wash</span>
-          <Slider
-            min={0}
-            max={11}
-            step={1}
-            value={wash}
-            onChange={(e) => patchSettings({ wash: Number(e.target.value) })}
-            className="flex-1"
-            aria-label="Sidebar wash"
-          />
-          <span className="font-tabular">{wash}</span>
-        </div>
         <div className="flex flex-wrap items-center justify-center gap-1 px-1 py-1">
           {spaces.map((sp, j) => (
             <button

@@ -411,11 +411,15 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     jobs: JOBS_TASKS,
     body: BODY_TASKS,
   };
-  const usedTitlesBySpace = new Map<string, Set<string>>();
-  for (const spaceId of spaceIds) usedTitlesBySpace.set(spaceId, new Set());
+  const usedTitlesByDay = new Map<string, Set<string>>();
   const timesUsedByDay = new Map<string, Set<string>>();
-  const pickUniqueTitle = (spaceId: string, pool: string[], seed: string): string => {
-    const used = usedTitlesBySpace.get(spaceId)!;
+  const pickUniqueTitle = (pool: string[], dayScope: string, salt: string): string => {
+    let used = usedTitlesByDay.get(dayScope);
+    if (!used) {
+      used = new Set();
+      usedTitlesByDay.set(dayScope, used);
+    }
+    const seed = `${dayScope}:${salt}`;
     let h = 0;
     for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
     for (let k = 0; k < pool.length; k++) {
@@ -425,14 +429,22 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
         return title;
       }
     }
-    let n = 1;
-    let fallback = `Focus block ${seed.slice(-6)}${n}`;
-    while (used.has(fallback)) {
-      n += 1;
-      fallback = `Focus block ${seed.slice(-6)}${n}`;
+    for (let k = 0; k < pool.length; k++) {
+      const base = pool[k]!;
+      if (!used.has(base)) {
+        used.add(base);
+        return base;
+      }
     }
-    used.add(fallback);
-    return fallback;
+    const base = pool[h % pool.length]!;
+    let n = 2;
+    let candidate = base;
+    while (used.has(candidate)) {
+      candidate = `${base} (${n})`;
+      n += 1;
+    }
+    used.add(candidate);
+    return candidate;
   };
   let order = 0;
   for (let dayOffset = 0; dayOffset < opts.days && order < 200; dayOffset++) {
@@ -443,8 +455,8 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
       const pool = poolByKey[key];
       const dayKey = `${spaceId}:${due}`;
       const titles = [
-        pickUniqueTitle(spaceId, pool, dayKey),
-        pickUniqueTitle(spaceId, pool, `${dayKey}:b`),
+        pickUniqueTitle(pool, dayKey, 'a'),
+        pickUniqueTitle(pool, dayKey, 'b'),
       ];
       for (let ti = 0; ti < titles.length && order < 200; ti++) {
         const title = titles[ti]!;
@@ -501,7 +513,7 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
     }
     const todayCount = 5 + (spaceId.charCodeAt(0) % 4);
     for (let i = 0; i < todayCount; i++) {
-      const title = pickUniqueTitle(spaceId, pool, `${dayKey}:today:${i}`);
+      const title = pickUniqueTitle(pool, dayKey, `today:${i}`);
       const done = i < 2;
       const status = done ? 'done' : i === 2 ? 'doing' : 'todo';
       let dueTime = todayTimes[(i + order) % todayTimes.length]!;

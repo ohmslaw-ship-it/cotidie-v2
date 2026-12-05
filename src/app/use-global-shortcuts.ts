@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { useBackgroundStore } from '@/aurora/store';
+import { useBackgroundStore } from '@/background/store';
 import { db } from '@/data/db';
 import { isEditableTarget, isProseMirrorRoot } from '@/lib/editing-target';
 
@@ -26,7 +26,7 @@ export function useGlobalShortcuts(): void {
       }
       if (meta && e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        useBackgroundStore.getState().toggleStaticMotion();
+        useBackgroundStore.getState().toggleStillMotion();
         return;
       }
       if (e.key === ']') {

@@ -35,15 +35,17 @@ describe('seed quality', () => {
     expect(streak).toBeGreaterThanOrEqual(20);
   });
 
-  it('has no duplicate task titles within a space', async () => {
+  it('has no duplicate task titles on the same due date in a space', async () => {
     await generateSampleData({ days: 45 });
     const tasks = await db.tasks.toArray();
-    const titlesBySpace = new Map<string, Set<string>>();
+    const titlesBySpaceDay = new Map<string, Set<string>>();
     for (const t of tasks) {
-      let set = titlesBySpace.get(t.spaceId);
+      if (!t.dueDate) continue;
+      const dayKey = `${t.spaceId}:${t.dueDate}`;
+      let set = titlesBySpaceDay.get(dayKey);
       if (!set) {
         set = new Set();
-        titlesBySpace.set(t.spaceId, set);
+        titlesBySpaceDay.set(dayKey, set);
       }
       expect(set.has(t.title)).toBe(false);
       set.add(t.title);

@@ -14,6 +14,8 @@ describe('seed titles', () => {
     const tasks = await db.tasks.toArray();
     for (const t of tasks) {
       expect(t.title).not.toMatch(/· extra/);
+      expect(t.title).not.toMatch(/:today:\d+$/);
+      expect(t.title).not.toMatch(/Focus block/i);
     }
     const notes = await db.notes.toArray();
     const titles = new Set<string>();
