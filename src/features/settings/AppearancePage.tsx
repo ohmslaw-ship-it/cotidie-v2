@@ -1,3 +1,4 @@
+import { Database, Moon, Palette, Settings as SettingsIcon, Sun } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -50,10 +51,15 @@ function PresetCard({
           style={{ background: V.ac }}
         />
       </div>
-      <b className="mt-1.5 block px-1 text-[0.8rem] font-semibold">
-        {preset.mode === 'dark' ? '☾' : '☀'} {preset.name}
+      <b className="mt-1.5 flex items-center gap-1.5 px-1 text-sm font-semibold">
+        {preset.mode === 'dark' ? (
+          <Moon size={16} strokeWidth={1.75} aria-hidden />
+        ) : (
+          <Sun size={16} strokeWidth={1.75} aria-hidden />
+        )}
+        {preset.name}
       </b>
-      <small className="block px-1 text-[0.7rem] text-tx-3">{preset.note}</small>
+      <small className="block px-1 text-xs text-tx-3">{preset.note}</small>
     </button>
   );
 }
@@ -106,13 +112,13 @@ export function AppearancePage() {
           to="/settings/appearance"
           className="flex gap-2 rounded-md bg-s2 px-3 py-2 text-[0.84rem] text-tx"
         >
-          <span>◐</span> Appearance
+          <Palette size={16} strokeWidth={1.75} aria-hidden /> Appearance
         </Link>
         <Link
           to="/settings/data"
           className="flex gap-2 rounded-md px-3 py-2 text-[0.84rem] text-tx-2 hover:bg-s2"
         >
-          <span className="opacity-50">⚙</span> Data
+          <Database size={16} strokeWidth={1.75} className="opacity-70" aria-hidden /> Data
         </Link>
         {['General', 'Spaces', 'Shortcuts', 'Graph & boards'].map((n) => (
           <button
@@ -121,7 +127,7 @@ export function AppearancePage() {
             onClick={() => showToast(`${n} settings come in a later phase`)}
             className="flex gap-2 rounded-md px-3 py-2 text-left text-[0.84rem] text-tx-2 hover:bg-s2"
           >
-            <span className="opacity-50">⚙</span> {n}
+            <SettingsIcon size={16} strokeWidth={1.75} className="opacity-70" aria-hidden /> {n}
           </button>
         ))}
         <p className="mt-auto px-3 py-2 text-xs text-tx-3">Om · local vault</p>

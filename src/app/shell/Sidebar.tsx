@@ -1,20 +1,29 @@
-import { ChevronLeft, Plus, Search, Settings } from 'lucide-react';
+import { BookOpen, ChevronLeft, Check, Circle, Play, Plus, Search, Settings } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Kbd, Slider } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { useAllTasksDueToday, useNotes, useSpaces } from '@/data/hooks';
+import { SpaceIconPicker } from '@/features/spaces/SpaceIconPicker';
 import { useThemeStore } from '@/theme/store';
 
-const FAVS = [
-  { icon: '✎', label: 'Journal', path: '/journal' },
-  { icon: '⚭', label: 'Graph', path: '/graph' },
-  { icon: '◇', label: 'Board', path: '/today' },
-  { icon: '◆', label: 'Projects', path: '/projects' },
-  { icon: '❏', label: 'Notes', path: '/notes' },
-  { icon: '◐', label: 'Data', path: '/settings/data', dot: true },
+const FAVS: {
+  icon: string;
+  label: string;
+  path: string;
+  dot?: boolean;
+}[] = [
+  { icon: 'Pencil', label: 'Journal', path: '/journal' },
+  { icon: 'Share2', label: 'Graph', path: '/graph' },
+  { icon: 'LayoutGrid', label: 'Board', path: '/today' },
+  { icon: 'Briefcase', label: 'Projects', path: '/projects' },
+  { icon: 'StickyNote', label: 'Notes', path: '/notes' },
+  { icon: 'Database', label: 'Data', path: '/settings/data', dot: true },
 ];
+
+const DENSE = { size: 16 as const, strokeWidth: 1.75 };
 
 export function Sidebar({
   className,
@@ -51,10 +60,10 @@ export function Sidebar({
         <button
           type="button"
           onClick={toggleSidebar}
-          className="rounded-md p-2 text-tx-3 hover:bg-tx/10 hover:text-tx"
+          className="rounded-control p-2 text-tx-3 hover:bg-tx/10 hover:text-tx"
           aria-label="Expand sidebar"
         >
-          <ChevronLeft className="size-4 rotate-180" />
+          <ChevronLeft className="size-4 rotate-180" strokeWidth={1.75} />
         </button>
       </aside>
     );
@@ -63,34 +72,34 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'flex min-h-0 flex-col gap-[calc(0.85rem*var(--d))] rounded-shell p-3 px-2.5 transition-colors duration-350',
+        'flex min-h-0 flex-col gap-3 rounded-shell p-3 transition-colors duration-350',
         className ?? 'hidden md:flex',
       )}
       style={{
         background: `color-mix(in srgb, var(--ac) var(--wash), var(--sb))`,
       }}
     >
-      <div className="flex items-center gap-2 px-1">
-        <span className="grid size-[1.4rem] place-items-center rounded-md bg-accent text-[0.8rem] font-bold text-accent-on">
+      <div className="flex items-center gap-2">
+        <span className="grid size-[1.4rem] place-items-center rounded-chip bg-accent text-xs font-semibold text-accent-on">
           C
         </span>
-        <b className="font-semibold tracking-tight">Cotidie</b>
-        <span className="ml-auto flex gap-0.5">
+        <b className="text-base font-semibold tracking-tight">Cotidie</b>
+        <span className="ml-auto flex gap-1">
           <button
             type="button"
             onClick={toggleSidebar}
-            className="grid size-[1.7rem] place-items-center rounded-md text-tx-3 hover:bg-tx/10 hover:text-tx"
+            className="grid size-[1.7rem] place-items-center rounded-control text-tx-3 hover:bg-tx/10 hover:text-tx"
             aria-label="Collapse sidebar"
           >
-            <ChevronLeft className="size-4" />
+            <ChevronLeft className="size-4" strokeWidth={1.75} />
           </button>
           <Link
             to="/settings/appearance"
             onClick={afterNav}
-            className="grid size-[1.7rem] place-items-center rounded-md text-tx-3 hover:bg-tx/10 hover:text-tx"
+            className="grid size-[1.7rem] place-items-center rounded-control text-tx-3 hover:bg-tx/10 hover:text-tx"
             aria-label="Settings"
           >
-            <Settings className="size-4" />
+            <Settings {...DENSE} aria-hidden />
           </Link>
         </span>
       </div>
@@ -98,46 +107,46 @@ export function Sidebar({
       <button
         type="button"
         onClick={() => setCommandOpen(true)}
-        className="text-sidebar-row flex cursor-pointer items-center gap-2 rounded-[0.7rem] bg-tx/[0.07] px-3 py-2.5 text-left text-tx-3 transition-colors hover:bg-tx/[0.12] hover:text-tx-2"
+        className="text-sidebar-row flex cursor-pointer items-center gap-2 rounded-control bg-tx/[0.07] px-3 py-2.5 text-left text-tx-3 transition-colors hover:bg-tx/[0.12] hover:text-tx-2"
       >
-        <Search className="size-4 shrink-0" aria-hidden />
+        <Search {...DENSE} className="shrink-0" aria-hidden />
         <span className="flex-1">Search or type a command</span>
         <Kbd className="ml-auto">⌘K</Kbd>
       </button>
 
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 gap-2">
         {FAVS.map((f) => (
           <Link
             key={f.label}
             to={f.path}
             onClick={afterNav}
-            className="relative grid aspect-[1.4] place-items-center rounded-[0.75rem] bg-[color:color-mix(in_srgb,var(--tx)_7%,transparent)] text-lg text-tx-2 transition-[background,color] duration-200 hover:bg-[color:color-mix(in_srgb,var(--tx)_12%,transparent)] hover:text-tx active:bg-[color:color-mix(in_srgb,var(--tx)_16%,transparent)]"
+            className="relative grid aspect-[1.4] place-items-center rounded-tile bg-[color:color-mix(in_srgb,var(--tx)_7%,transparent)] text-tx-2 transition-[background,color] duration-200 hover:bg-[color:color-mix(in_srgb,var(--tx)_12%,transparent)] hover:text-tx active:bg-[color:color-mix(in_srgb,var(--tx)_16%,transparent)]"
             title={f.label}
           >
-            <span aria-hidden>{f.icon}</span>
+            <AppIcon name={f.icon} size="nav" />
             {f.dot ? (
               <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent" />
             ) : null}
-            <small className="absolute bottom-0.5 text-[0.54rem] text-tx-3">{f.label}</small>
+            <small className="text-2xs absolute bottom-1 text-tx-3">{f.label}</small>
           </Link>
         ))}
       </div>
 
-      <div className="text-tile-label flex items-center justify-between px-2 text-tx-3">
+      <div className="text-tile-label flex items-center justify-between px-2">
         <span>Pinned</span>
       </div>
-      <ul className="flex min-h-0 flex-col gap-0.5 overflow-auto [scrollbar-width:none]">
+      <ul className="flex min-h-0 flex-col gap-1 overflow-auto [scrollbar-width:none]">
         {pinned.length === 0 ? (
-          <li className="px-2.5 py-2 text-[0.8rem] text-tx-3">No pinned notes yet</li>
+          <li className="px-2 py-2 text-sm text-tx-3">No pinned notes yet</li>
         ) : (
           pinned.map((item) => (
             <li key={item.id}>
               <Link
                 to={`/notes/${item.id}`}
                 onClick={afterNav}
-                className="text-sidebar-row flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] text-tx-2 transition-colors hover:bg-tx/[0.07]"
+                className="text-sidebar-row flex cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-tx-2 transition-colors hover:bg-tx/[0.07]"
               >
-                <span className="w-5 shrink-0 text-center">❖</span>
+                <BookOpen {...DENSE} className="shrink-0 opacity-70" aria-hidden />
                 <span className="truncate">{item.title}</span>
               </Link>
             </li>
@@ -145,15 +154,15 @@ export function Sidebar({
         )}
       </ul>
 
-      <div className="text-tile-label flex items-center justify-between px-2 text-tx-3">
+      <div className="text-tile-label flex items-center justify-between px-2">
         <span>Today</span>
         <span className="text-meta normal-case tracking-normal text-tx-3">
           {todayTasks.length} tasks
         </span>
       </div>
-      <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto [scrollbar-width:none]">
+      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto [scrollbar-width:none]">
         {todayTasks.length === 0 ? (
-          <li className="px-2.5 py-2 text-[0.8rem] text-tx-3">Nothing due today</li>
+          <li className="px-2 py-2 text-sm text-tx-3">Nothing due today</li>
         ) : (
           <>
             {visibleToday.map((item) => {
@@ -166,18 +175,26 @@ export function Sidebar({
                     to="/today"
                     onClick={afterNav}
                     className={cn(
-                      'text-sidebar-row flex items-center gap-2.5 rounded-md px-2.5 py-[calc(0.45rem*var(--d))] transition-colors',
+                      'text-sidebar-row flex items-center gap-2 rounded-control px-2 py-2 transition-colors',
                       active
-                        ? 'bg-tx/[0.13] text-tx'
+                        ? 'bg-accent-m text-tx ring-2 ring-accent'
                         : 'text-tx-2 hover:bg-tx/[0.07]',
                       done && 'text-tx-3',
                     )}
                   >
-                    <span className="w-5 shrink-0 text-center">
-                      {done ? '✓' : item.status === 'doing' ? '▶' : '◷'}
+                    <span className="grid w-5 shrink-0 place-items-center">
+                      {done ? (
+                        <Check {...DENSE} aria-hidden />
+                      ) : item.status === 'doing' ? (
+                        <Play {...DENSE} aria-hidden />
+                      ) : (
+                        <Circle {...DENSE} aria-hidden />
+                      )}
                     </span>
                     <span className={cn('truncate', done && 'line-through')}>{item.title}</span>
-                    <span className="text-meta ml-auto text-tx-3">{item.dueTime ?? ''}</span>
+                    <span className="text-meta ml-auto font-tabular text-tx-3">
+                      {item.dueTime ?? ''}
+                    </span>
                   </Link>
                 </li>
               );
@@ -187,7 +204,7 @@ export function Sidebar({
                 <Link
                   to="/today"
                   onClick={afterNav}
-                  className="text-sidebar-row block rounded-md px-2.5 py-2 text-tx-3 transition-colors hover:bg-tx/[0.07] hover:text-tx-2"
+                  className="text-sidebar-row block rounded-control px-2 py-2 text-tx-3 transition-colors hover:bg-tx/[0.07] hover:text-tx-2"
                 >
                   +{moreToday} more
                 </Link>
@@ -197,9 +214,9 @@ export function Sidebar({
         )}
       </ul>
 
-      <div className="mt-auto flex flex-col gap-2.5">
+      <div className="mt-auto flex flex-col gap-3">
         <div
-          className="flex items-center gap-2 px-1.5 text-[0.68rem] text-tx-3"
+          className="flex items-center gap-2 px-2 text-xs text-tx-3"
           title="Arc-style colour dial: subtle wash up to 11"
         >
           <span>wash</span>
@@ -212,9 +229,9 @@ export function Sidebar({
             className="flex-1"
             aria-label="Sidebar wash"
           />
-          <span>{wash}</span>
+          <span className="font-tabular">{wash}</span>
         </div>
-        <div className="flex items-center justify-center gap-1 px-1 py-0.5">
+        <div className="flex flex-wrap items-center justify-center gap-1 px-1 py-1">
           {spaces.map((sp, j) => (
             <button
               key={sp.id}
@@ -226,21 +243,24 @@ export function Sidebar({
               }}
               className={
                 j === spaceIndex
-                  ? 'flex h-[1.9rem] items-center gap-1.5 rounded-full bg-tx/[0.12] px-3 text-[0.74rem] whitespace-nowrap text-tx'
-                  : 'flex h-[1.9rem] items-center gap-1.5 rounded-full px-3 text-[0.74rem] whitespace-nowrap text-tx-3'
+                  ? 'flex h-8 items-center gap-1.5 rounded-full bg-tx/[0.12] px-3 text-sm whitespace-nowrap text-tx'
+                  : 'flex h-8 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap text-tx-3'
               }
               title={`${sp.name} · Ctrl+${j + 1}`}
             >
-              <span aria-hidden>{sp.icon}</span>
+              <AppIcon name={sp.icon} size="dense" fallbackSpaceName={sp.name} />
               {j === spaceIndex ? sp.name : null}
             </button>
           ))}
+          {spaceIndex >= 0 && spaces[spaceIndex] ? (
+            <SpaceIconPicker space={spaces[spaceIndex]!} className="ml-1" />
+          ) : null}
           <button
             type="button"
-            className="ml-auto grid size-[1.9rem] place-items-center rounded-full text-tx-3"
+            className="ml-auto grid size-8 place-items-center rounded-full text-tx-3"
             aria-label="New space"
           >
-            <Plus className="size-4" />
+            <Plus {...DENSE} aria-hidden />
           </button>
         </div>
       </div>

@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 
+import { migrateIconValue } from '@/lib/icons';
+
 import type {
   AssetRecord,
   BoardItem,
@@ -17,7 +19,7 @@ import type {
 } from './types';
 
 export const DB_NAME = 'cotidie';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export type CotidieTables = {
   spaces: EntityTable<Space, 'id'>;
@@ -118,6 +120,36 @@ export class CotidieDB extends Dexie {
           if (row.rev === undefined) patch.rev = 0;
           if (row.clientId === undefined) patch.clientId = '';
           if (Object.keys(patch).length) await tx.table('entries').update(row.id, patch);
+        }
+      });
+    this.version(4)
+      .stores({
+        spaces: 'id, name, order, createdAt, archivedAt',
+        entries:
+          'id, spaceId, date, kind, mood, [spaceId+date], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        notes: 'id, spaceId, pinned, [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        tasks:
+          'id, spaceId, status, priority, dueDate, projectId, order, [spaceId+status], [spaceId+updatedAt], *tags, deletedAt, updatedAt',
+        projects: 'id, spaceId, status, [spaceId+updatedAt], deletedAt, updatedAt',
+        habits: 'id, spaceId, archivedAt, updatedAt',
+        habitLogs: 'id, habitId, date, &[habitId+date]',
+        links: 'id, [fromType+fromId], [toType+toId], createdAt',
+        tags: 'id, &name, createdAt',
+        boardItems: 'id, boardId, refType, refId, updatedAt',
+        settings: 'key',
+        assets: 'id, createdAt, mime',
+        entrySnapshots: 'id, entryId, createdAt, [entryId+createdAt]',
+      })
+      .upgrade(async (tx) => {
+        const spaces = await tx.table('spaces').toArray();
+        for (const row of spaces) {
+          const icon = migrateIconValue(row.icon, row.name);
+          if (icon !== row.icon) await tx.table('spaces').update(row.id, { icon });
+        }
+        const habits = await tx.table('habits').toArray();
+        for (const row of habits) {
+          const icon = migrateIconValue(row.icon, row.name);
+          if (icon !== row.icon) await tx.table('habits').update(row.id, { icon });
         }
       });
   }

@@ -14,7 +14,9 @@ import { assetsRepo, assetObjectUrl } from '@/data/repos/assets';
 import { notesRepo } from '@/data/repos/notes';
 import { settingsRepo } from '@/data/repos/settings';
 import { DEFAULT_JOURNAL_TEMPLATES } from '@/features/journal/journal-prompts';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { cn } from '@/lib/cn';
+import type { IconName } from '@/lib/icons';
 
 import { Callout } from './tiptap/callout';
 import { JournalImage } from './tiptap/journal-image';
@@ -51,6 +53,7 @@ type Props = {
 type SlashItem = {
   id: string;
   label: string;
+  icon: IconName;
   run: (ed: NonNullable<ReturnType<typeof useEditor>>) => void;
 };
 
@@ -165,7 +168,7 @@ export function JournalEditor({
     editorProps: {
       attributes: {
         class:
-          'prose-journal min-h-[50vh] max-w-none outline-none focus:outline-none text-[0.95rem] leading-relaxed text-tx',
+          'prose-journal min-h-[50vh] w-full max-w-[68ch] outline-none focus:outline-none text-tx',
       },
       handleKeyDown: (_view, event) => {
         if (slash) {
@@ -393,7 +396,7 @@ export function JournalEditor({
       <input
         value={title}
         onChange={(e) => onTitleChange(e.target.value)}
-        className="mb-2 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none"
+        className="mb-2 w-full max-w-[68ch] bg-transparent text-lg font-semibold tracking-tight outline-none"
         placeholder="Entry title"
         spellCheck
         onFocus={() => onFocusChange?.(true)}
@@ -425,7 +428,10 @@ export function JournalEditor({
                 )}
                 onClick={() => pickSlash(it)}
               >
-                {it.label}
+                <span className="flex items-center gap-2">
+                  <AppIcon name={it.icon} size="dense" />
+                  {it.label}
+                </span>
               </button>
             </li>
           ))}
@@ -461,6 +467,7 @@ function templateSlashItems(
   return (['daily', 'weekly', 'gratitude'] as const).map((key) => ({
     id: `tpl-${key}`,
     label: `Template · ${templates[key]?.name ?? key}`,
+    icon: 'FileText' as const,
     run: (ed) => ed.commands.setContent(structuredClone(templates[key]!.content)),
   }));
 }
@@ -468,15 +475,46 @@ function templateSlashItems(
 function useSlashItems(): SlashItem[] {
   return useMemo(
     () => [
-      { id: 'h1', label: 'Heading 1', run: (ed) => ed.chain().focus().toggleHeading({ level: 1 }).run() },
-      { id: 'h2', label: 'Heading 2', run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run() },
-      { id: 'h3', label: 'Heading 3', run: (ed) => ed.chain().focus().toggleHeading({ level: 3 }).run() },
-      { id: 'bullet', label: 'Bullet list', run: (ed) => ed.chain().focus().toggleBulletList().run() },
-      { id: 'ordered', label: 'Numbered list', run: (ed) => ed.chain().focus().toggleOrderedList().run() },
-      { id: 'todo', label: 'Todo list', run: (ed) => ed.chain().focus().toggleTaskList().run() },
+      {
+        id: 'h1',
+        label: 'Heading 1',
+        icon: 'FileText',
+        run: (ed) => ed.chain().focus().toggleHeading({ level: 1 }).run(),
+      },
+      {
+        id: 'h2',
+        label: 'Heading 2',
+        icon: 'FileText',
+        run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run(),
+      },
+      {
+        id: 'h3',
+        label: 'Heading 3',
+        icon: 'FileText',
+        run: (ed) => ed.chain().focus().toggleHeading({ level: 3 }).run(),
+      },
+      {
+        id: 'bullet',
+        label: 'Bullet list',
+        icon: 'Circle',
+        run: (ed) => ed.chain().focus().toggleBulletList().run(),
+      },
+      {
+        id: 'ordered',
+        label: 'Numbered list',
+        icon: 'Circle',
+        run: (ed) => ed.chain().focus().toggleOrderedList().run(),
+      },
+      {
+        id: 'todo',
+        label: 'Todo list',
+        icon: 'Target',
+        run: (ed) => ed.chain().focus().toggleTaskList().run(),
+      },
       {
         id: 'quote',
         label: 'Quote',
+        icon: 'BookOpen',
         run: (ed) =>
           ed
             .chain()
@@ -488,17 +526,29 @@ function useSlashItems(): SlashItem[] {
             })
             .run(),
       },
-      { id: 'divider', label: 'Divider', run: (ed) => ed.chain().focus().setHorizontalRule().run() },
-      { id: 'code', label: 'Code block', run: (ed) => ed.chain().focus().toggleCodeBlock().run() },
+      {
+        id: 'divider',
+        label: 'Divider',
+        icon: 'Circle',
+        run: (ed) => ed.chain().focus().setHorizontalRule().run(),
+      },
+      {
+        id: 'code',
+        label: 'Code block',
+        icon: 'FileText',
+        run: (ed) => ed.chain().focus().toggleCodeBlock().run(),
+      },
       {
         id: 'callout',
         label: 'Callout',
+        icon: 'Sparkles',
         run: (ed) =>
           ed.chain().focus().insertContent({ type: 'callout', content: [{ type: 'paragraph' }] }).run(),
       },
       {
         id: 'date',
         label: 'Date',
+        icon: 'Sun',
         run: (ed) =>
           ed
             .chain()
@@ -513,7 +563,7 @@ function useSlashItems(): SlashItem[] {
             )
             .run(),
       },
-      { id: 'image', label: 'Image', run: () => {} },
+      { id: 'image', label: 'Image', icon: 'Circle', run: () => {} },
     ],
     [],
   );

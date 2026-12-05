@@ -83,13 +83,7 @@ export const PRESETS: ThemePreset[] = [
   },
 ];
 
-export const UI_FONTS: UiFont[] = [
-  'Onest',
-  'Inter Tight',
-  'Manrope',
-  'Schibsted Grotesk',
-  'Instrument Sans',
-];
+export const UI_FONTS: UiFont[] = ['Geist Sans'];
 
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   preset: 'graphite',
@@ -97,7 +91,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   warmth: 0,
   contrast: 1,
   wash: 3,
-  font: 'Onest',
+  font: 'Geist Sans',
   density: 'comfortable',
   motion: 'on',
   osMotion: true,

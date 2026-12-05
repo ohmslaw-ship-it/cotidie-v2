@@ -14,13 +14,7 @@ const PRESET_IDS: ThemePresetId[] = [
   'mist',
 ];
 
-const FONTS: UiFont[] = [
-  'Onest',
-  'Inter Tight',
-  'Manrope',
-  'Schibsted Grotesk',
-  'Instrument Sans',
-];
+const FONTS: UiFont[] = ['Geist Sans'];
 
 const DENSITIES: Density[] = ['compact', 'comfortable', 'roomy'];
 const MOTIONS: MotionPref[] = ['on', 'reduced', 'off'];
@@ -59,6 +53,7 @@ export function loadThemeSettings(): ThemeSettings {
     if (typeof o['contrast'] === 'number') next.contrast = o['contrast'];
     if (typeof o['wash'] === 'number') next.wash = o['wash'];
     if (isFont(o['font'])) next.font = o['font'];
+    else next.font = 'Geist Sans';
     if (isDensity(o['density'])) next.density = o['density'];
     if (isMotion(o['motion'])) next.motion = o['motion'];
     if (typeof o['osMotion'] === 'boolean') next.osMotion = o['osMotion'];

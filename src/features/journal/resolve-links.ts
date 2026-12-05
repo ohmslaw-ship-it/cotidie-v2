@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 
 import { db } from '@/data/db';
 import type { LinkEntityType } from '@/data/types';
+import type { IconName } from '@/lib/icons';
 
 export type ResolvedLinkCard = {
   linkId: string;
@@ -14,15 +15,20 @@ export type ResolvedLinkCard = {
   href: string;
 };
 
-const TYPE_ICON: Record<LinkEntityType, string> = {
-  note: '❏',
-  entry: '✎',
-  task: '◻',
-  project: '◆',
+const TYPE_ICON: Record<LinkEntityType, IconName> = {
+  note: 'FileText',
+  entry: 'Pencil',
+  task: 'Circle',
+  project: 'FolderKanban',
 };
 
+export function linkTypeIconName(type: LinkEntityType): IconName {
+  return TYPE_ICON[type] ?? 'Circle';
+}
+
+/** @deprecated Use linkTypeIconName with AppIcon */
 export function linkTypeIcon(type: LinkEntityType): string {
-  return TYPE_ICON[type] ?? '•';
+  return linkTypeIconName(type);
 }
 
 async function resolveEntity(

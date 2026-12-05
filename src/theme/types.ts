@@ -13,12 +13,7 @@ export type ThemePresetId =
 export type Density = 'compact' | 'comfortable' | 'roomy';
 export type MotionPref = 'on' | 'reduced' | 'off';
 
-export type UiFont =
-  | 'Onest'
-  | 'Inter Tight'
-  | 'Manrope'
-  | 'Schibsted Grotesk'
-  | 'Instrument Sans';
+export type UiFont = 'Geist Sans';
 
 export interface ThemePreset {
   id: ThemePresetId;

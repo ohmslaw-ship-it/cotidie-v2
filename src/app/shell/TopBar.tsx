@@ -1,6 +1,8 @@
+import { Columns3, LayoutGrid, Network, Rows3, Table } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { Button, SegmentedControl } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useUiStore } from '@/app/ui-store';
 import { useSpace } from '@/data/hooks';
 
@@ -14,12 +16,14 @@ const NAV = [
   { path: '/graph', label: 'Graph' },
 ] as const;
 
+const DENSE = { size: 16, strokeWidth: 1.75 } as const;
+
 const VIEWS = [
-  { value: 'bento' as const, label: 'Bento', icon: '▦' },
-  { value: 'board' as const, label: 'Board', icon: '◇' },
-  { value: 'graph' as const, label: 'Graph', icon: '⚭' },
-  { value: 'gallery' as const, label: 'Gallery', icon: '▤' },
-  { value: 'table' as const, label: 'Table', icon: '☰' },
+  { value: 'bento' as const, label: 'Bento', Icon: LayoutGrid },
+  { value: 'board' as const, label: 'Board', Icon: Columns3 },
+  { value: 'graph' as const, label: 'Graph', Icon: Network },
+  { value: 'gallery' as const, label: 'Gallery', Icon: Rows3 },
+  { value: 'table' as const, label: 'Table', Icon: Table },
 ];
 
 function formatTitleDate(d: Date): string {
@@ -33,7 +37,7 @@ export function TopBar() {
   const viewMode = useUiStore((s) => s.viewMode);
   const setViewMode = useUiStore((s) => s.setViewMode);
   const spaceRow = useSpace(spaceId);
-  const space = spaceRow ?? { name: 'Life', icon: '☼' };
+  const space = spaceRow ?? { name: 'Life', icon: 'Sun' };
   const sub = formatTitleDate(new Date());
 
   const showViewSwitcher =
@@ -42,13 +46,16 @@ export function TopBar() {
   return (
     <div className="flex shrink-0 flex-col justify-start">
       <MobileTopBar />
-      <header className="hidden items-center gap-4 px-2 pb-[calc(0.8rem*var(--d))] pt-1 md:flex">
+      <header className="header-accent-glow hidden items-center gap-4 px-0 pb-4 pt-1 md:flex">
         <h1 className="text-page-title whitespace-nowrap">
+          <span className="mr-2 inline-flex align-middle">
+            <AppIcon name={space.icon} size="nav" fallbackSpaceName={space.name} />
+          </span>
           {space.name}{' '}
           <span className="font-normal text-tx-3">· {sub}</span>
         </h1>
         <nav
-          className="ml-auto inline-flex gap-0.5 rounded-[0.8rem] bg-s1 p-[0.22rem]"
+          className="ml-auto inline-flex gap-1 rounded-control bg-s1 p-1"
           aria-label="Main"
         >
           {NAV.map((n) => {
@@ -62,8 +69,8 @@ export function TopBar() {
                 to={n.path}
                 className={
                   on
-                    ? 'text-seg rounded-[0.6rem] bg-s3 px-3 py-1.5 text-tx'
-                    : 'text-seg rounded-[0.6rem] px-3 py-1.5 text-tx-2 hover:text-tx'
+                    ? 'text-seg rounded-control bg-accent-m px-3 py-2 text-tx ring-2 ring-accent'
+                    : 'text-seg rounded-control px-3 py-2 text-tx-2 hover:bg-s2 hover:text-tx'
                 }
               >
                 {n.label}
@@ -77,8 +84,8 @@ export function TopBar() {
       </header>
 
       {showViewSwitcher ? (
-        <div className="flex min-w-0 items-center gap-2 px-1 pb-[calc(0.6rem*var(--d))] md:gap-3">
-          <span className="hidden shrink-0 text-[0.78rem] text-tx-3 sm:inline">
+        <div className="flex min-w-0 items-center gap-3 px-0 pb-4 md:gap-4">
+          <span className="text-crumb hidden shrink-0 sm:inline">
             <span className="text-tx-2">{space.name}</span>
             <span className="text-tx-3"> · Today</span>
           </span>
@@ -88,7 +95,7 @@ export function TopBar() {
               options={VIEWS.map((v) => ({
                 value: v.value,
                 label: v.label,
-                icon: <span aria-hidden>{v.icon}</span>,
+                icon: <v.Icon {...DENSE} className="opacity-70" aria-hidden />,
               }))}
               onChange={setViewMode}
               className="w-max min-w-full flex-nowrap md:ml-auto md:min-w-0"

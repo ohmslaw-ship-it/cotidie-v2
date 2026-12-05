@@ -288,9 +288,9 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
   const jobsId = newId();
   const bodyId = newId();
   const spaces: Space[] = [
-    { id: lifeId, name: 'Life', icon: '☼', color: '#6b9fff', order: 0, archivedAt: null, ...stampPair() },
-    { id: jobsId, name: 'Job hunt', icon: '◆', color: '#f4a261', order: 1, archivedAt: null, ...stampPair() },
-    { id: bodyId, name: 'Body', icon: '♥', color: '#e76f7a', order: 2, archivedAt: null, ...stampPair() },
+    { id: lifeId, name: 'Life', icon: 'Sun', color: '#6b9fff', order: 0, archivedAt: null, ...stampPair() },
+    { id: jobsId, name: 'Job hunt', icon: 'Briefcase', color: '#f4a261', order: 1, archivedAt: null, ...stampPair() },
+    { id: bodyId, name: 'Body', icon: 'Activity', color: '#e76f7a', order: 2, archivedAt: null, ...stampPair() },
   ];
 
   const tags = await ensureTags(['health', 'work', 'focus', 'learning', 'personal', 'family']);
@@ -529,12 +529,12 @@ export async function generateSampleData(opts: SeedOptions): Promise<void> {
   }
 
   const habits: Habit[] = [
-    { id: newId(), spaceId: lifeId, name: 'Journal', icon: '✎', schedule: { type: 'daily' }, target: 1, archivedAt: null, ...stampPair() },
-    { id: newId(), spaceId: bodyId, name: 'Workout', icon: '♥', schedule: { type: 'weekly', days: [1, 3, 5] }, target: 1, archivedAt: null, ...stampPair() },
-    { id: newId(), spaceId: bodyId, name: 'Steps', icon: '◎', schedule: { type: 'daily' }, target: 8000, archivedAt: null, ...stampPair() },
-    { id: newId(), spaceId: lifeId, name: 'Read', icon: '❖', schedule: { type: 'xPerWeek', n: 4 }, target: 30, archivedAt: null, ...stampPair() },
-    { id: newId(), spaceId: jobsId, name: 'Applications', icon: '◆', schedule: { type: 'weekly', days: [1, 2, 4] }, target: 2, archivedAt: null, ...stampPair() },
-    { id: newId(), spaceId: lifeId, name: 'Meditate', icon: '◐', schedule: { type: 'daily' }, target: 1, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: lifeId, name: 'Journal', icon: 'Pencil', schedule: { type: 'daily' }, target: 1, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: bodyId, name: 'Workout', icon: 'Dumbbell', schedule: { type: 'weekly', days: [1, 3, 5] }, target: 1, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: bodyId, name: 'Steps', icon: 'Circle', schedule: { type: 'daily' }, target: 8000, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: lifeId, name: 'Read', icon: 'BookOpen', schedule: { type: 'xPerWeek', n: 4 }, target: 30, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: jobsId, name: 'Applications', icon: 'Briefcase', schedule: { type: 'weekly', days: [1, 2, 4] }, target: 2, archivedAt: null, ...stampPair() },
+    { id: newId(), spaceId: lifeId, name: 'Meditate', icon: 'Moon', schedule: { type: 'daily' }, target: 1, archivedAt: null, ...stampPair() },
   ];
 
   const habitLogs: HabitLog[] = [];
@@ -578,7 +578,7 @@ async function generateStressData(): Promise<void> {
   const space: Space = {
     id: spaceId,
     name: 'Stress',
-    icon: '⚡',
+    icon: 'Zap',
     color: '#888',
     order: 0,
     archivedAt: null,

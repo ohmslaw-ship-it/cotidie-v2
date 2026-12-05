@@ -23,7 +23,7 @@ const sizeGrid: Record<TileSize, string> = {
 };
 
 const variantClass: Record<TileVariant, string> = {
-  default: 'bg-s1 text-tx [&_.tile-muted]:text-tx-2',
+  default: 'bg-s2 text-tx [&_.tile-muted]:text-tx-2',
   accent: 'bg-accent text-accent-on',
   emphasis: 'bg-s2 text-tx border border-line [&_.tile-muted]:text-tx-2',
   inverse: 'bg-inv text-inv-tx',
@@ -51,8 +51,9 @@ export function Tile({
   return (
     <article
       className={cn(
-        'tile flex min-h-0 flex-col overflow-hidden rounded-tile p-[calc(1rem*var(--d))]',
-        'transition-[transform,background-color] duration-200 hover:-translate-y-px',
+        'tile surface-tile flex min-h-0 flex-col overflow-hidden rounded-tile p-5',
+        'transition-[transform,background-color,border-color,box-shadow] duration-200',
+        'hover:-translate-y-px hover:border-[color:color-mix(in_oklch,var(--tx)_14%,transparent)]',
         'motion-reduced:hover:translate-y-0 motion-off:hover:translate-y-0',
         sizeGrid[size],
         wide && 'max-[2559px]:hidden',
@@ -66,13 +67,13 @@ export function Tile({
       {header ? (
         <header
           className={cn(
-            'text-tile-label mb-[0.55rem] flex items-center gap-2',
+            'text-tile-label mb-3 flex min-h-[18px] items-center gap-2',
             variantChrome[variant],
           )}
         >
-          <span className="flex-1">{header}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">{header}</span>
           {headerEnd ? (
-            <span className="ml-auto normal-case tracking-normal">{headerEnd}</span>
+            <span className="ml-auto shrink-0 normal-case tracking-normal">{headerEnd}</span>
           ) : null}
         </header>
       ) : null}

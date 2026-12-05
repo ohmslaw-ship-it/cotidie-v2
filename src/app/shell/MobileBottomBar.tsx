@@ -1,13 +1,16 @@
+import { LayoutGrid, Network, Pencil, Plus, StickyNote } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { cn } from '@/lib/cn';
 
+const DENSE = { size: 18, strokeWidth: 1.75 } as const;
+
 const ITEMS = [
-  { path: '/today', label: 'Today', icon: '▦' },
-  { path: '/journal', label: 'Journal', icon: '✎' },
-  { path: '__new', label: 'New', icon: '+', accent: true },
-  { path: '/notes', label: 'Notes', icon: '❏' },
-  { path: '/graph', label: 'Graph', icon: '⚭' },
+  { path: '/today', label: 'Today', Icon: LayoutGrid },
+  { path: '/journal', label: 'Journal', Icon: Pencil },
+  { path: '__new', label: 'New', Icon: Plus, accent: true },
+  { path: '/notes', label: 'Notes', Icon: StickyNote },
+  { path: '/graph', label: 'Graph', Icon: Network },
 ] as const;
 
 export function MobileBottomBar() {
@@ -15,8 +18,9 @@ export function MobileBottomBar() {
 
   return (
     <nav
-      className="fixed inset-x-2.5 bottom-2.5 z-30 flex rounded-shell border border-line bg-s2/95 p-1.5 backdrop-blur-md md:hidden"
+      className="fixed inset-x-4 bottom-4 z-30 flex rounded-shell border border-line bg-s2/95 p-2 backdrop-blur-md md:hidden"
       aria-label="Main mobile"
+      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >
       {ITEMS.map((item) => {
         const on =
@@ -29,10 +33,10 @@ export function MobileBottomBar() {
             <button
               key={item.label}
               type="button"
-              className="flex flex-1 flex-col items-center gap-0.5 py-1 text-[0.68rem] text-accent"
+              className="flex flex-1 flex-col items-center gap-1 py-1 text-2xs text-accent"
               aria-label="New"
             >
-              <span className="text-base leading-none">{item.icon}</span>
+              <item.Icon {...DENSE} aria-hidden />
               {item.label}
             </button>
           );
@@ -42,11 +46,11 @@ export function MobileBottomBar() {
             key={item.path}
             to={item.path}
             className={cn(
-              'flex flex-1 flex-col items-center gap-0.5 py-1 text-[0.68rem]',
+              'flex flex-1 flex-col items-center gap-1 py-1 text-2xs',
               on ? 'text-accent' : 'text-tx-3',
             )}
           >
-            <span className="text-base leading-none">{item.icon}</span>
+            <item.Icon {...DENSE} aria-hidden />
             {item.label}
           </Link>
         );

@@ -9,7 +9,15 @@ describe('two-tab entry sync', () => {
 
   it('tab1 applies tab2 silently when clean', () => {
     const msg = { type: 'entry-updated' as const, entryId: 'e1', rev: 4, clientId: tab2 };
-    expect(resolveBroadcastEntryUpdate(msg, { clientId: tab1, dirty: false, entryId: 'e1', remoteConflict: false })).toBe(
+    expect(
+      resolveBroadcastEntryUpdate(msg, {
+        clientId: tab1,
+        dirty: false,
+        entryId: 'e1',
+        sessionKey: null,
+        remoteConflict: false,
+      }),
+    ).toBe(
       'apply',
     );
     expect(shouldAutoApplyRemote({ clientId: tab2, rev: 4 }, { clientId: tab1, lastSavedRev: 3, dirty: false, editorFocused: false })).toBe(
@@ -19,7 +27,15 @@ describe('two-tab entry sync', () => {
 
   it('tab1 blocks overwrite when dirty and shows conflict', () => {
     const msg = { type: 'entry-updated' as const, entryId: 'e1', rev: 4, clientId: tab2 };
-    expect(resolveBroadcastEntryUpdate(msg, { clientId: tab1, dirty: true, entryId: 'e1', remoteConflict: false })).toBe(
+    expect(
+      resolveBroadcastEntryUpdate(msg, {
+        clientId: tab1,
+        dirty: true,
+        entryId: 'e1',
+        sessionKey: null,
+        remoteConflict: false,
+      }),
+    ).toBe(
       'conflict',
     );
     expect(shouldOfferConflictUi({ clientId: tab2, rev: 4 }, { clientId: tab1, lastSavedRev: 3, dirty: true, editorFocused: false })).toBe(

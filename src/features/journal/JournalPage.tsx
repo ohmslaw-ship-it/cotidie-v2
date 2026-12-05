@@ -145,6 +145,13 @@ export function JournalPage() {
   const editorFocusedRef = useRef(false);
   const prevSessionKey = useRef(sessionKey);
   const bcRef = useRef<BroadcastChannel | null>(null);
+  const bcLocalRef = useRef({
+    clientId,
+    dirty: false,
+    entryId: null as string | null,
+    sessionKey: null as string | null,
+    remoteConflict: false,
+  });
   const [remoteConflict, setRemoteConflict] = useState<Entry | null>(null);
   const forceAfterRevRef = useRef<number | undefined>(undefined);
 
@@ -277,6 +284,14 @@ export function JournalPage() {
     }
   }, [liveEntry, sessionKey, clientId]);
 
+  bcLocalRef.current = {
+    clientId,
+    dirty: dirtyRef.current,
+    entryId: editorState.entryId,
+    sessionKey,
+    remoteConflict: remoteConflict != null,
+  };
+
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
     const ch = new BroadcastChannel(JOURNAL_BC);
@@ -287,33 +302,32 @@ export function JournalPage() {
         clientId?: string;
         entryId?: string;
         rev?: number;
+        sessionKey?: string;
       } | null;
       if (data?.type !== 'entry-updated' || !data.entryId || data.rev == null) return;
+      const local = bcLocalRef.current;
       const action = resolveBroadcastEntryUpdate(
         {
           type: 'entry-updated',
           entryId: data.entryId,
           rev: data.rev,
           clientId: data.clientId ?? '',
+          sessionKey: data.sessionKey,
         },
-        {
-          clientId,
-          dirty: dirtyRef.current,
-          entryId: editorState.entryId,
-          remoteConflict: remoteConflict != null,
-        },
+        local,
       );
       if (action === 'ignore') return;
       void db.entries.get(data.entryId).then((row) => {
         if (!row) return;
-        if (action === 'apply' && loadedSession.current === sessionKey) {
+        const activeSession = bcLocalRef.current.sessionKey;
+        if (action === 'apply' && loadedSession.current === activeSession) {
           setEditorState(stateFromEntry(row));
           lastSavedRev.current = row.rev ?? 0;
           dirtyRef.current = false;
           setRemoteConflict(null);
           return;
         }
-        if (action === 'conflict') {
+        if (action === 'conflict' && loadedSession.current === activeSession) {
           setRemoteConflict(row);
         }
       });
@@ -322,7 +336,7 @@ export function JournalPage() {
       ch.close();
       bcRef.current = null;
     };
-  }, [clientId, editorState.entryId, remoteConflict, sessionKey]);
+  }, [clientId]);
 
   const persistTargetRef = useRef<
     (target: JournalSaveTarget, payload: SavePayload) => Promise<Entry | null>
@@ -364,6 +378,7 @@ export function JournalPage() {
               entryId: row.id,
               clientId,
               rev: row.rev,
+              sessionKey: target.sessionKey,
             });
             setSaveStatus('saved', new Date().toISOString());
             return row;
@@ -401,6 +416,7 @@ export function JournalPage() {
             entryId: row.id,
             clientId,
             rev: row.rev,
+            sessionKey: target.sessionKey,
           });
           setSaveStatus('saved', new Date().toISOString());
         } else {
@@ -511,7 +527,7 @@ export function JournalPage() {
   return (
     <div
       className={cn(
-        'grid h-full min-h-0 w-full gap-3 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
+        'page-gutter grid h-full min-h-0 w-full gap-4 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
         focusMode
           ? 'grid-cols-1'
           : 'max-lg:grid-cols-1 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)_17.5rem]',
@@ -542,11 +558,13 @@ export function JournalPage() {
         </aside>
       ) : null}
 
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-xl bg-s1">
-        <div className="flex w-full min-h-0 flex-1 justify-center px-4 py-4">
-          <div className="flex w-full min-h-0 max-w-[72ch] flex-1 flex-col">
-          <header className="mb-2 flex flex-wrap items-center gap-3 text-sm text-tx-3">
-            <span className="rounded-full bg-s2 px-2 py-0.5 text-xs">✎ Journal</span>
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-tile bg-s1">
+        <div className="header-accent-glow flex w-full min-h-0 flex-1 flex-col py-4">
+          <div className="mx-auto flex w-full min-h-0 max-w-[68ch] flex-1 flex-col">
+          <header className="mb-3 flex flex-wrap items-center gap-3 text-sm text-tx-3">
+            <span className="text-tile-label rounded-chip bg-s2 px-2 py-1 normal-case text-tx-2">
+              Journal
+            </span>
             <span>
               {space?.name ?? 'Space'}
               {targetDate ? ` · ${targetDate}` : freeId ? ' · Free entry' : ''}
@@ -634,7 +652,7 @@ export function JournalPage() {
       </main>
 
       {!focusMode && railOpen ? (
-        <div className="min-h-0 w-[17.5rem] shrink-0 overflow-auto rounded-xl bg-s1 max-lg:max-h-80 max-lg:w-full max-md:pb-2">
+        <div className="min-h-0 w-[17.5rem] shrink-0 overflow-auto rounded-tile bg-s1 max-lg:max-h-80 max-lg:w-full max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]">
           <JournalRail
             onNavigate={(path) => void navigateJournal(path)}
             entry={

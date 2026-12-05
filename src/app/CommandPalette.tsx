@@ -1,4 +1,11 @@
-import { Search } from 'lucide-react';
+import {
+  FileText,
+  FolderKanban,
+  LayoutList,
+  Pencil,
+  Search,
+  Settings,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -20,6 +27,23 @@ const COMMANDS = [
 type Row =
   | { kind: 'cmd'; label: string; path: string; group: string }
   | { kind: 'hit'; hit: SearchHit };
+
+const ICON = { size: 16, strokeWidth: 1.75 } as const;
+
+function hitIcon(type: SearchHit['type']) {
+  switch (type) {
+    case 'entry':
+      return <Pencil {...ICON} aria-hidden />;
+    case 'note':
+      return <FileText {...ICON} aria-hidden />;
+    case 'task':
+      return <LayoutList {...ICON} aria-hidden />;
+    case 'project':
+      return <FolderKanban {...ICON} aria-hidden />;
+    default:
+      return <Settings {...ICON} aria-hidden />;
+  }
+}
 
 export function CommandPalette() {
   const open = useUiStore((s) => s.commandOpen);
@@ -89,7 +113,7 @@ export function CommandPalette() {
             }}
             onKeyDown={onKeyDown}
             placeholder="Search notes, tasks, commands…"
-            className="w-full border-0 bg-transparent py-4 text-[1.15rem] text-tx outline-none"
+            className="w-full border-0 bg-transparent py-4 text-lg text-tx outline-none"
             autoComplete="off"
           />
         </div>
@@ -111,8 +135,12 @@ export function CommandPalette() {
                 }
                 onClick={() => runRow(row)}
               >
-                <span className="w-5 text-center text-tx-3">
-                  {row.kind === 'hit' ? row.hit.type[0]?.toUpperCase() : row.group[0]}
+                <span className="grid w-5 shrink-0 place-items-center text-tx-3">
+                  {row.kind === 'hit' ? (
+                    hitIcon(row.hit.type)
+                  ) : (
+                    <LayoutList size={16} strokeWidth={1.75} aria-hidden />
+                  )}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
                   {row.kind === 'hit' ? row.hit.title : row.label}

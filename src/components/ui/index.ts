@@ -1,3 +1,5 @@
+export { AppIcon } from './AppIcon';
+export { MoodScale } from './MoodScale';
 export { Button } from './Button';
 export { Card } from './Card';
 export { Dialog } from './Dialog';

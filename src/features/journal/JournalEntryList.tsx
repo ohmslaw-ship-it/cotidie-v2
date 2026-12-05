@@ -7,10 +7,9 @@ function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function moodFace(mood: number | null): string {
-  const faces = ['😞', '😕', '😐', '🙂', '😄'];
+function moodLabel(mood: number | null): string {
   if (!mood) return '';
-  return faces[mood - 1] ?? '';
+  return `${mood}/5`;
 }
 
 export function filterEntries(entries: Entry[], filter: {
@@ -88,7 +87,9 @@ export function JournalEntryList({ entries, activeDate, activeEntryId, filter, o
               >
                 <span className="flex items-center gap-2 truncate font-medium">
                   {e.kind === 'daily' ? e.date : e.title}
-                  {e.mood ? <span className="text-xs">{moodFace(e.mood)}</span> : null}
+                  {e.mood ? (
+                    <span className="font-tabular text-xs text-accent">{moodLabel(e.mood)}</span>
+                  ) : null}
                 </span>
                 <span className="truncate text-xs text-tx-3">
                   {words} words · {e.title || 'Untitled'}

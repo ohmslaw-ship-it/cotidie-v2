@@ -19,9 +19,8 @@ import { todayYmd } from '@/data/ids';
 import { tasksRepo } from '@/data/repos/tasks';
 import type { Task } from '@/data/types';
 import { formatWordCount } from '@/features/journal/format';
+import { MoodScale } from '@/components/ui/MoodScale';
 import { TipTapPreview } from '@/features/journal/TipTapPreview';
-
-const MOODS = ['😞', '😕', '😐', '🙂', '😄'] as const;
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -140,7 +139,7 @@ export function TodayBento() {
   return (
     <div
       className={[
-        'grid h-full min-h-0 w-full grid-flow-dense content-start items-stretch gap-[calc(0.6rem*var(--d))]',
+        'grid h-full min-h-0 w-full grid-flow-dense content-start items-stretch gap-4',
         'max-md:grid-cols-1 max-md:auto-rows-auto',
         'md:grid-cols-2 md:auto-rows-auto',
         'min-[1440px]:max-[2559px]:grid-cols-4 min-[1440px]:max-[2559px]:grid-rows-3',
@@ -169,20 +168,7 @@ export function TodayBento() {
                 className="mb-2 min-h-0 shrink overflow-hidden"
               />
             ) : null}
-            <div className="mt-auto flex shrink-0 gap-1.5 pt-2">
-              {MOODS.map((m, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    'grid h-[2.1rem] flex-1 place-items-center rounded-md bg-s2 text-base',
-                    mood === i + 1 ? 'bg-accent-m opacity-100 grayscale-0' : 'opacity-55 grayscale',
-                  )}
-                  aria-hidden
-                >
-                  {m}
-                </span>
-              ))}
-            </div>
+            <MoodScale value={mood} className="mt-auto shrink-0 pt-2" />
           </div>
         ) : (
           <button

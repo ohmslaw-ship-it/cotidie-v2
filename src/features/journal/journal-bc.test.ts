@@ -9,7 +9,7 @@ describe('journal broadcast sync', () => {
     expect(
       resolveBroadcastEntryUpdate(
         { type: 'entry-updated', entryId: 'e1', rev: 5, clientId: 'tab-b' },
-        { clientId: self, dirty: false, entryId: 'e1', remoteConflict: false },
+        { clientId: self, dirty: false, entryId: 'e1', sessionKey: null, remoteConflict: false },
       ),
     ).toBe('apply');
   });
@@ -18,7 +18,7 @@ describe('journal broadcast sync', () => {
     expect(
       resolveBroadcastEntryUpdate(
         { type: 'entry-updated', entryId: 'e1', rev: 5, clientId: 'tab-b' },
-        { clientId: self, dirty: true, entryId: 'e1', remoteConflict: false },
+        { clientId: self, dirty: true, entryId: 'e1', sessionKey: null, remoteConflict: false },
       ),
     ).toBe('conflict');
   });
@@ -27,16 +27,37 @@ describe('journal broadcast sync', () => {
     expect(
       resolveBroadcastEntryUpdate(
         { type: 'entry-updated', entryId: 'e1', rev: 5, clientId: self },
-        { clientId: self, dirty: true, entryId: 'e1', remoteConflict: false },
+        { clientId: self, dirty: true, entryId: 'e1', sessionKey: null, remoteConflict: false },
       ),
     ).toBe('ignore');
+  });
+
+  it('matches by sessionKey when entryId not set yet', () => {
+    expect(
+      resolveBroadcastEntryUpdate(
+        {
+          type: 'entry-updated',
+          entryId: 'e-new',
+          rev: 2,
+          clientId: 'tab-b',
+          sessionKey: 'sp1:daily:2025-01-01',
+        },
+        {
+          clientId: self,
+          dirty: true,
+          entryId: null,
+          sessionKey: 'sp1:daily:2025-01-01',
+          remoteConflict: false,
+        },
+      ),
+    ).toBe('conflict');
   });
 
   it('blocks saves while conflict is open', () => {
     expect(
       resolveBroadcastEntryUpdate(
         { type: 'entry-updated', entryId: 'e1', rev: 6, clientId: 'tab-b' },
-        { clientId: self, dirty: true, entryId: 'e1', remoteConflict: true },
+        { clientId: self, dirty: true, entryId: 'e1', sessionKey: null, remoteConflict: true },
       ),
     ).toBe('ignore');
   });

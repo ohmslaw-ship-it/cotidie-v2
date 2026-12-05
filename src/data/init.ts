@@ -14,7 +14,7 @@ export async function ensureDefaultSpace(): Promise<string> {
 
   const life = await spacesRepo.create({
     name: 'Life',
-    icon: '☼',
+    icon: 'Sun',
     color: '#6b9fff',
     order: 0,
   });

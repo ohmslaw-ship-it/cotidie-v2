@@ -2,11 +2,7 @@ import { DEFAULT_THEME_SETTINGS, getPreset } from './presets';
 import type { UiFont } from './types';
 
 const FONT_STACK: Record<UiFont, string> = {
-  Onest: "'Onest Variable', 'Onest', system-ui, sans-serif",
-  'Inter Tight': "'Inter Tight', system-ui, sans-serif",
-  Manrope: "'Manrope', system-ui, sans-serif",
-  'Schibsted Grotesk': "'Schibsted Grotesk', system-ui, sans-serif",
-  'Instrument Sans': "'Instrument Sans', system-ui, sans-serif",
+  'Geist Sans': "'Geist Variable', 'Geist Sans', system-ui, sans-serif",
 };
 import { saveThemeSettings } from './storage';
 import { computeTokens } from './tokens';
@@ -66,8 +62,9 @@ export function applyThemeToDocument(
   }
 
   set('--wash', `${((settings.wash / 11) * 46).toFixed(1)}%`);
-  set('--font', `'${settings.font}'`);
-  set('--sans', FONT_STACK[settings.font]);
+  set('--font', `'Geist Sans'`);
+  set('--sans', FONT_STACK['Geist Sans']);
+  set('--mono', "'Geist Mono', ui-monospace, monospace");
 
   const density = DENSITY_SCALE[settings.density] ?? DENSITY_SCALE['comfortable']!;
   set('--d', String(density[0]));
