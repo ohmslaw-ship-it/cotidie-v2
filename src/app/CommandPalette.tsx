@@ -9,12 +9,18 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { useBackgroundStore } from '@/aurora/store';
 import { Dialog } from '@/components/ui';
 import { Kbd } from '@/components/ui/Kbd';
 import { useUiStore } from '@/app/ui-store';
 import { pathForHit, search, type SearchHit } from '@/data/search';
 
-const COMMANDS = [
+type PaletteAction = 'bgNextPreset';
+
+const COMMANDS: Array<
+  | { label: string; path: string; group: string }
+  | { label: string; group: string; action: PaletteAction }
+> = [
   { label: 'Go to Today', path: '/today', group: 'Navigate' },
   { label: 'Go to Journal', path: '/journal', group: 'Navigate' },
   { label: 'Go to Projects', path: '/projects', group: 'Navigate' },
@@ -22,10 +28,11 @@ const COMMANDS = [
   { label: 'Go to Graph', path: '/graph', group: 'Navigate' },
   { label: 'Appearance settings', path: '/settings/appearance', group: 'Navigate' },
   { label: 'Data settings', path: '/settings/data', group: 'Navigate' },
+  { label: 'Background: next preset', group: 'Appearance', action: 'bgNextPreset' },
 ];
 
 type Row =
-  | { kind: 'cmd'; label: string; path: string; group: string }
+  | { kind: 'cmd'; label: string; group: string; path?: string; action?: PaletteAction }
   | { kind: 'hit'; hit: SearchHit };
 
 const ICON = { size: 16, strokeWidth: 1.75 } as const;
@@ -48,6 +55,7 @@ function hitIcon(type: SearchHit['type']) {
 export function CommandPalette() {
   const open = useUiStore((s) => s.commandOpen);
   const setOpen = useUiStore((s) => s.setCommandOpen);
+  const showToast = useUiStore((s) => s.showToast);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -82,8 +90,16 @@ export function CommandPalette() {
 
   const runRow = (row: Row) => {
     setOpen(false);
-    if (row.kind === 'cmd') void navigate(row.path);
-    else void navigate(pathForHit(row.hit));
+    if (row.kind === 'hit') {
+      void navigate(pathForHit(row.hit));
+      return;
+    }
+    if (row.action === 'bgNextPreset') {
+      useBackgroundStore.getState().nextPreset();
+      showToast('Background · next preset');
+      return;
+    }
+    if (row.path) void navigate(row.path);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -123,7 +139,15 @@ export function CommandPalette() {
           <li className="px-3 py-4 text-tx-3">No matches</li>
         ) : (
           rows.map((row, i) => (
-            <li key={row.kind === 'hit' ? row.hit.id : row.path + row.label}>
+            <li
+              key={
+                row.kind === 'hit'
+                  ? row.hit.id
+                  : row.kind === 'cmd' && row.path
+                    ? row.path + row.label
+                    : row.label
+              }
+            >
               <button
                 type="button"
                 role="option"

@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom';
 
+import { AuroraBackground } from '@/aurora/AuroraBackground';
 import { CommandPalette } from '@/app/CommandPalette';
 import { useGlobalShortcuts } from '@/app/use-global-shortcuts';
 import { Toast } from '@/components/ui';
@@ -19,6 +20,7 @@ export function AppShell() {
 
   return (
     <>
+      <AuroraBackground />
       <div className="page-gutter grid h-screen gap-4 py-4 max-md:block max-md:h-auto max-md:pt-0 max-md:pb-24 md:grid-cols-[17.5rem_minmax(0,1fr)] min-[1900px]:md:grid-cols-[19rem_minmax(0,1fr)]">
         <Sidebar className="hidden md:flex" />
         <div className="flex min-h-0 min-w-0 flex-col items-stretch justify-start">

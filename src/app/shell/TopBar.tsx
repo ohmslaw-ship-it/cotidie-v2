@@ -55,7 +55,7 @@ export function TopBar() {
           <span className="font-normal text-tx-3">· {sub}</span>
         </h1>
         <nav
-          className="ml-auto inline-flex gap-1 rounded-control bg-s1 p-1"
+          className="glass-panel ml-auto inline-flex gap-1 rounded-control bg-s1 p-1"
           aria-label="Main"
         >
           {NAV.map((n) => {

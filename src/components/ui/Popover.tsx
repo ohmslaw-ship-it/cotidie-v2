@@ -35,7 +35,7 @@ export function Popover({ open, onClose, anchor, children, className }: PopoverP
       {open ? (
         <div
           className={cn(
-            'absolute top-full left-0 z-40 mt-1 min-w-[12rem] rounded-lg border border-line',
+            'glass-panel absolute top-full left-0 z-40 mt-1 min-w-[12rem] rounded-lg border border-line',
             'bg-s2 p-2 shadow-shell',
             className,
           )}

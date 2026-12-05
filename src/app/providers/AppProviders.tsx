@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { subscribeThemePaletteResync } from '@/aurora/store';
 import { initDataLayer } from '@/data/init';
 import { useThemeStore } from '@/theme/store';
 
@@ -9,7 +10,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     hydrate();
+    const unsubTheme = subscribeThemePaletteResync();
     void initDataLayer().finally(() => setReady(true));
+    return () => unsubTheme();
   }, [hydrate]);
 
   if (!ready) {

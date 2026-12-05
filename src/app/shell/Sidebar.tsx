@@ -72,7 +72,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'flex min-h-0 flex-col gap-3 rounded-shell p-3 transition-colors duration-350',
+        'glass-sidebar flex min-h-0 flex-col gap-3 rounded-shell p-3 transition-colors duration-350',
         className ?? 'hidden md:flex',
       )}
       style={{

@@ -1,3 +1,4 @@
+import { useBackgroundStore } from '@/aurora/store';
 import { useUiStore } from '@/app/ui-store';
 
 import { readActiveSpaceId } from './active-space';
@@ -35,4 +36,5 @@ export async function initDataLayer(): Promise<void> {
   }
   await rebuildSearchIndex();
   await requestStoragePersist();
+  await useBackgroundStore.getState().hydrate();
 }

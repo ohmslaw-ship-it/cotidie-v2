@@ -51,7 +51,7 @@ export function Tile({
   return (
     <article
       className={cn(
-        'tile surface-tile flex min-h-0 flex-col overflow-hidden rounded-tile p-5',
+        'tile surface-tile glass-panel flex min-h-0 flex-col overflow-hidden rounded-tile p-5',
         'transition-[transform,background-color,border-color,box-shadow] duration-200',
         'hover:-translate-y-px hover:border-[color:color-mix(in_oklch,var(--tx)_14%,transparent)]',
         'motion-reduced:hover:translate-y-0 motion-off:hover:translate-y-0',
