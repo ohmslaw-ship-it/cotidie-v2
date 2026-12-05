@@ -422,6 +422,30 @@ const Particles = ({
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
+  const settingsSignature = JSON.stringify([
+    particleCount,
+    particleSpread,
+    speed,
+    moveParticlesOnHover,
+    particleHoverFactor,
+    alphaParticles,
+    particleBaseSize,
+    sizeRandomness,
+    cameraDistance,
+    disableRotation,
+    pixelRatio,
+    shape,
+    glow,
+    twinkle,
+    connections,
+    drift,
+    driftSpeed,
+    intro,
+    opacity,
+    lightMode,
+    paused
+  ]);
+
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -515,7 +539,8 @@ const Particles = ({
     const bursts: Burst[] = [];
     const packedBursts = new Float32Array(MAX_BURSTS * 4);
     const cloud = {
-      key: '',
+      layoutKey: '',
+      colorKey: '',
       count: 0,
       positions: new Float32Array(0),
       randoms: new Float32Array(0),
@@ -531,47 +556,68 @@ const Particles = ({
     let last = 0;
     let visible = true;
 
+    const swatchesOf = (s: Settings) =>
+      s.colors.map(value => (s.lightMode ? ink(parse(value)) : parse(value)));
+
     const rebuild = (s: Settings) => {
-      const key = `${s.count}|${s.variation}|${s.colors.join(',')}|${s.lightMode ? 1 : 0}`;
-      if (key === cloud.key) return;
-      cloud.key = key;
-      const next = seeded(s.variation * 7919 + 1);
-      const total = s.count;
-      const positions = new Float32Array(total * 3);
-      const randoms = new Float32Array(total * 4);
-      const tints = new Float32Array(total * 3);
-      const swatches = s.colors.map(value => (s.lightMode ? ink(parse(value)) : parse(value)));
-      for (let i = 0; i < total; i++) {
-        let x: number;
-        let y: number;
-        let z: number;
-        let len: number;
-        do {
-          x = next() * 2 - 1;
-          y = next() * 2 - 1;
-          z = next() * 2 - 1;
-          len = x * x + y * y + z * z;
-        } while (len > 1 || len === 0);
-        const r = Math.cbrt(next());
-        positions.set([x * r, y * r, z * r], i * 3);
-        randoms.set([next(), next(), next(), next()], i * 4);
-        tints.set(swatches[Math.floor(next() * swatches.length)], i * 3);
+      const layoutKey = `${s.count}|${s.variation}|${s.lightMode ? 1 : 0}`;
+      const colorKey = s.colors.join(',');
+      if (layoutKey === cloud.layoutKey && colorKey === cloud.colorKey) return;
+
+      const swatches = swatchesOf(s);
+
+      if (layoutKey !== cloud.layoutKey) {
+        cloud.layoutKey = layoutKey;
+        const next = seeded(s.variation * 7919 + 1);
+        const total = s.count;
+        const positions = new Float32Array(total * 3);
+        const randoms = new Float32Array(total * 4);
+        const tints = new Float32Array(total * 3);
+        for (let i = 0; i < total; i++) {
+          let x: number;
+          let y: number;
+          let z: number;
+          let len: number;
+          do {
+            x = next() * 2 - 1;
+            y = next() * 2 - 1;
+            z = next() * 2 - 1;
+            len = x * x + y * y + z * z;
+          } while (len > 1 || len === 0);
+          const r = Math.cbrt(next());
+          positions.set([x * r, y * r, z * r], i * 3);
+          randoms.set([next(), next(), next(), next()], i * 4);
+          tints.set(swatches[Math.floor(next() * swatches.length)], i * 3);
+        }
+        cloud.count = total;
+        cloud.positions = positions;
+        cloud.randoms = randoms;
+        cloud.colors = tints;
+        const linked = Math.min(total, MAX_LINKED);
+        screen.x = new Float32Array(linked);
+        screen.y = new Float32Array(linked);
+        screen.ahead = new Float32Array(linked);
+        screen.alpha = new Float32Array(linked);
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, randomBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, randoms, gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, tints, gl.STATIC_DRAW);
+      } else {
+        cloud.colorKey = colorKey;
+        const total = cloud.count;
+        const tints = new Float32Array(total * 3);
+        for (let i = 0; i < total; i++) {
+          tints.set(swatches[Math.floor(cloud.randoms[i * 4] * swatches.length)], i * 3);
+        }
+        cloud.colors = tints;
+        gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, tints, gl.STATIC_DRAW);
+        return;
       }
-      cloud.count = total;
-      cloud.positions = positions;
-      cloud.randoms = randoms;
-      cloud.colors = tints;
-      const linked = Math.min(total, MAX_LINKED);
-      screen.x = new Float32Array(linked);
-      screen.y = new Float32Array(linked);
-      screen.ahead = new Float32Array(linked);
-      screen.alpha = new Float32Array(linked);
-      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, randomBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, randoms, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, tints, gl.STATIC_DRAW);
+
+      cloud.colorKey = colorKey;
     };
 
     const rotationOf = (s: Settings): number[] => {
@@ -942,7 +988,7 @@ const Particles = ({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [settingsSignature]);
 
   return (
     <div

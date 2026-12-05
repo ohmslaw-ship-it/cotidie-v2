@@ -98,31 +98,37 @@ export function AppBackground() {
     };
   }, [settings.kind]);
 
-  const paused = motion === 'still' || !docVisible;
-  const runtime = useMemo(
+  const engineRuntime = useMemo(
     () => ({
       lightMode: !dark,
-      paused,
       journalFocused,
     }),
-    [dark, paused, journalFocused],
+    [dark, journalFocused],
+  );
+
+  const silkAuroraRuntime = useMemo(
+    () => ({
+      ...engineRuntime,
+      paused: motion === 'still' || !docVisible,
+    }),
+    [engineRuntime, motion, docVisible],
   );
 
   const silkProps = useMemo(
-    () => buildSilkProps(settings, palette, motion, runtime),
-    [settings, palette, motion, runtime],
+    () => buildSilkProps(settings, palette, motion, silkAuroraRuntime),
+    [settings, palette, motion, silkAuroraRuntime],
   );
   const auroraProps = useMemo(
-    () => buildAuroraProps(settings, palette, motion, runtime),
-    [settings, palette, motion, runtime],
+    () => buildAuroraProps(settings, palette, motion, silkAuroraRuntime),
+    [settings, palette, motion, silkAuroraRuntime],
   );
   const particlesProps = useMemo(
-    () => buildParticlesProps(settings, palette, motion, runtime),
-    [settings, palette, motion, runtime],
+    () => buildParticlesProps(settings, palette, motion, engineRuntime),
+    [settings, palette, motion, engineRuntime],
   );
   const lightRaysProps = useMemo(
-    () => buildLightRaysProps(settings, palette, motion, runtime),
-    [settings, palette, motion, runtime],
+    () => buildLightRaysProps(settings, palette, motion, engineRuntime),
+    [settings, palette, motion, engineRuntime],
   );
 
   let layer: ReactNode = null;
@@ -158,7 +164,11 @@ export function AppBackground() {
       aria-hidden
     >
       <div ref={stageRef} className="absolute inset-0 h-full w-full">
-        <Suspense fallback={null}>{layer}</Suspense>
+        <Suspense fallback={null}>
+          <div key={settings.kind} className="absolute inset-0 size-full">
+            {layer}
+          </div>
+        </Suspense>
       </div>
       <div
         className="absolute inset-0 h-full w-full"

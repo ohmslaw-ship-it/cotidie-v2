@@ -42,9 +42,9 @@ export const DEFAULT_BACKGROUND_ADVANCED: BackgroundAdvanced = {
   silkScale: 1.65,
   silkNoise: 12,
   particleCount: 100,
-  particleSize: 28,
-  raySpread: 42,
-  rayLength: 55,
+  particleSize: 58,
+  raySpread: 71,
+  rayLength: 50,
   auroraBlend: 48,
 };
 

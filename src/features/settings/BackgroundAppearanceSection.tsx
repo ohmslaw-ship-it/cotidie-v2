@@ -38,32 +38,36 @@ export function BackgroundAppearanceSection() {
   const dark = useThemeStore((s) => s.tokens.dark);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const previewRuntime = useMemo(
-    () => ({ lightMode: !dark, paused: motion === 'still', journalFocused: false }),
-    [dark, motion],
+  const previewEngine = useMemo(
+    () => ({ lightMode: !dark, journalFocused: false }),
+    [dark],
+  );
+  const previewSilkAurora = useMemo(
+    () => ({ ...previewEngine, paused: motion === 'still' }),
+    [previewEngine, motion],
   );
 
   const preview = useMemo(() => {
     switch (settings.kind) {
       case 'silk':
         return (
-          <PreviewSilk {...buildSilkProps(settings, palette, motion, previewRuntime)} className="absolute inset-0" />
+          <PreviewSilk {...buildSilkProps(settings, palette, motion, previewSilkAurora)} className="absolute inset-0" />
         );
       case 'aurora':
         return (
-          <PreviewAurora {...buildAuroraProps(settings, palette, motion, previewRuntime)} className="absolute inset-0" />
+          <PreviewAurora {...buildAuroraProps(settings, palette, motion, previewSilkAurora)} className="absolute inset-0" />
         );
       case 'particles':
         return (
           <PreviewParticles
-            {...buildParticlesProps(settings, palette, motion, previewRuntime)}
+            {...buildParticlesProps(settings, palette, motion, previewEngine)}
             className="absolute inset-0"
           />
         );
       case 'lightRays':
         return (
           <PreviewLightRays
-            {...buildLightRaysProps(settings, palette, motion, previewRuntime)}
+            {...buildLightRaysProps(settings, palette, motion, previewEngine)}
             className="absolute inset-0"
           />
         );
@@ -72,7 +76,7 @@ export function BackgroundAppearanceSection() {
       default:
         return null;
     }
-  }, [settings, palette, motion, previewRuntime]);
+  }, [settings, palette, motion, previewEngine, previewSilkAurora]);
 
   return (
     <section className="border-t border-line py-4">

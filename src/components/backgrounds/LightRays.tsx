@@ -362,9 +362,36 @@ const LightRays = ({
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
+  const settingsSignature = JSON.stringify([
+    raysOrigin,
+    raysSpeed,
+    lightSpread,
+    rayLength,
+    rayDensity,
+    tilt,
+    raySharpness,
+    glow,
+    haze,
+    atmosphere,
+    intensity,
+    pulsating,
+    fadeDistance,
+    saturation,
+    followMouse,
+    mouseInfluence,
+    cursorShadow,
+    clickPulse,
+    noiseAmount,
+    distortion,
+    intro,
+    lightMode,
+    opacity,
+    maxDevicePixelRatio
+  ]);
+
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [settingsSignature]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -533,7 +560,6 @@ const LightRays = ({
       raf = requestAnimationFrame(frame);
     };
     wakeRef.current = () => {
-      resize();
       wake();
     };
 
