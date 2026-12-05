@@ -18,7 +18,7 @@ export function MobileBottomBar() {
 
   return (
     <nav
-      className="fixed inset-x-4 bottom-4 z-30 flex rounded-shell border border-line bg-s2/95 p-2 backdrop-blur-md md:hidden"
+      className="glass-panel fixed inset-x-4 bottom-4 z-30 flex rounded-shell border border-line bg-transparent p-2 md:hidden"
       aria-label="Main mobile"
       style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >

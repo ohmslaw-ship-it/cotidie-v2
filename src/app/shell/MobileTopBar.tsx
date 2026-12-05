@@ -15,7 +15,7 @@ export function MobileTopBar() {
   const space = spaceRow ?? { name: 'Life', icon: 'Sun' };
 
   return (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-bg py-2 md:hidden">
+    <div className="glass-panel sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-transparent py-2 md:hidden">
       <span className="grid size-[1.4rem] place-items-center rounded-chip bg-accent text-xs font-semibold text-accent-on">
         C
       </span>
@@ -25,14 +25,14 @@ export function MobileTopBar() {
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
-          className="grid h-9 min-w-9 place-items-center rounded-control bg-s1 px-2 text-tx-2"
+          className="grid h-9 min-w-9 place-items-center rounded-control bg-transparent px-2 text-tx-2"
           aria-label="Search"
         >
           <Search {...DENSE} aria-hidden />
         </button>
         <Link
           to="/settings/appearance"
-          className="grid h-9 min-w-9 place-items-center rounded-control bg-s1 px-2 text-tx-2"
+          className="grid h-9 min-w-9 place-items-center rounded-control bg-transparent px-2 text-tx-2"
           aria-label="Settings"
         >
           <Settings {...DENSE} aria-hidden />
@@ -47,7 +47,7 @@ export function MobileTopBar() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="grid h-9 min-w-9 place-items-center rounded-control bg-s1 px-2 text-tx-2"
+          className="grid h-9 min-w-9 place-items-center rounded-control bg-transparent px-2 text-tx-2"
           aria-label="Open menu"
         >
           <Menu {...DENSE} aria-hidden />

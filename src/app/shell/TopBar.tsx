@@ -46,7 +46,7 @@ export function TopBar() {
   return (
     <div className="flex shrink-0 flex-col justify-start">
       <MobileTopBar />
-      <header className="header-accent-glow hidden items-center gap-4 px-0 pb-4 pt-1 md:flex">
+      <header className="glass-panel header-accent-glow hidden items-center gap-4 bg-transparent px-0 pb-4 pt-1 md:flex">
         <h1 className="text-page-title whitespace-nowrap">
           <span className="mr-2 inline-flex align-middle">
             <AppIcon name={space.icon} size="nav" fallbackSpaceName={space.name} />
@@ -55,7 +55,7 @@ export function TopBar() {
           <span className="font-normal text-tx-3">· {sub}</span>
         </h1>
         <nav
-          className="glass-panel ml-auto inline-flex gap-1 rounded-control bg-s1 p-1"
+          className="glass-panel ml-auto inline-flex gap-1 rounded-control bg-transparent p-1"
           aria-label="Main"
         >
           {NAV.map((n) => {
@@ -98,7 +98,7 @@ export function TopBar() {
                 icon: <v.Icon {...DENSE} className="opacity-70" aria-hidden />,
               }))}
               onChange={setViewMode}
-              className="w-max min-w-full flex-nowrap md:ml-auto md:min-w-0"
+              className="glass-panel w-max min-w-full flex-nowrap bg-transparent md:ml-auto md:min-w-0"
             />
           </div>
         </div>

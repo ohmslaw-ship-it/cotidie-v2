@@ -1,4 +1,12 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import {
   buildAuroraProps,
@@ -29,7 +37,21 @@ const SolidBg = lazy(() =>
   import('@/components/backgrounds/SolidBackground').then((m) => ({ default: m.SolidBackground })),
 );
 
-const shellClass = 'pointer-events-none fixed inset-0 -z-20 h-full w-full';
+/** Parent for React Bits layers — must have explicit size (not height: auto). */
+const LAYER_FILL = 'relative size-full min-h-0 min-w-0 overflow-hidden';
+
+function warnIfCanvasZero(stage: HTMLElement | null, kind: string): void {
+  if (!import.meta.env.DEV || !stage) return;
+  const canvas = stage.querySelector('canvas');
+  if (!canvas) return;
+  const { width, height } = canvas;
+  if (width === 0 || height === 0) {
+    console.warn(
+      `[AppBackground] background canvas has zero dimensions (${width}×${height}) for kind="${kind}". ` +
+        'Ensure the stage wrapper has explicit height (100dvh).',
+    );
+  }
+}
 
 export function AppBackground() {
   const settings = useBackgroundStore((s) => s.settings);
@@ -45,6 +67,7 @@ export function AppBackground() {
 
   const palette = useDisplayPalette(settings, spaceName);
   const motion = effectiveBackgroundMotion(settings);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const [docVisible, setDocVisible] = useState(
     typeof document === 'undefined' ? true : document.visibilityState === 'visible',
@@ -60,6 +83,20 @@ export function AppBackground() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || settings.kind === 'solid') return;
+
+    const check = () => warnIfCanvasZero(stage, settings.kind);
+    const raf = requestAnimationFrame(check);
+    const ro = new ResizeObserver(() => requestAnimationFrame(check));
+    ro.observe(stage);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [settings.kind]);
 
   const paused = motion === 'still' || !docVisible;
   const runtime = useMemo(
@@ -91,34 +128,42 @@ export function AppBackground() {
   let layer: ReactNode = null;
   switch (settings.kind) {
     case 'silk':
-      layer = <SilkBg {...silkProps} className={shellClass} />;
+      layer = <SilkBg {...silkProps} className={LAYER_FILL} />;
       break;
     case 'aurora':
-      layer = <AuroraBg {...auroraProps} className={shellClass} />;
+      layer = <AuroraBg {...auroraProps} className={LAYER_FILL} />;
       break;
     case 'particles':
-      layer = <ParticlesBg {...particlesProps} className={shellClass} />;
+      layer = <ParticlesBg {...particlesProps} className={LAYER_FILL} />;
       break;
     case 'lightRays':
-      layer = <LightRaysBg {...lightRaysProps} className={shellClass} />;
+      layer = <LightRaysBg {...lightRaysProps} className={LAYER_FILL} />;
       break;
     case 'solid':
-      layer = <SolidBg base={palette.base} className={shellClass} />;
+      layer = <SolidBg base={palette.base} className={LAYER_FILL} />;
       break;
     default:
       layer = null;
   }
 
+  const dimOverlay = dark
+    ? `rgba(0,0,0,${dim / 100})`
+    : `rgba(255,255,255,${dim / 100})`;
+
   return (
-    <>
-      <Suspense fallback={<div className={shellClass} style={{ background: palette.base }} />}>
-        {layer}
-      </Suspense>
+    <div
+      id="app-background"
+      className="pointer-events-none fixed inset-0 z-0 h-[100dvh] w-[100vw] overflow-hidden"
+      style={{ backgroundColor: palette.base }}
+      aria-hidden
+    >
+      <div ref={stageRef} className="absolute inset-0 h-full w-full">
+        <Suspense fallback={null}>{layer}</Suspense>
+      </div>
       <div
-        className="pointer-events-none fixed inset-0 -z-10 bg-bg"
-        style={{ opacity: dim / 100 }}
-        aria-hidden
+        className="absolute inset-0 h-full w-full"
+        style={{ backgroundColor: dimOverlay }}
       />
-    </>
+    </div>
   );
 }

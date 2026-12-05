@@ -50,7 +50,7 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'glass-panel w-[min(38rem,92vw)] overflow-hidden rounded-shell border border-line bg-s1 shadow-panel',
+          'glass-panel w-[min(38rem,92vw)] overflow-hidden rounded-shell border border-line bg-transparent shadow-panel',
           className,
         )}
       >

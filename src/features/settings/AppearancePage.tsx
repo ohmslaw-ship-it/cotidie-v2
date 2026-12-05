@@ -105,7 +105,7 @@ export function AppearancePage() {
     <div
       className="grid h-full min-h-0 gap-[calc(0.6rem*var(--d))] p-0.5 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(19rem,25rem)] min-[1900px]:lg:grid-cols-[15rem_minmax(0,1fr)_minmax(24rem,32rem)]"
     >
-      <nav className="glass-panel hidden flex-col gap-0.5 rounded-tile bg-s1 p-3 lg:flex">
+      <nav className="glass-panel hidden flex-col gap-0.5 rounded-tile bg-transparent p-3 lg:flex">
         <h5 className="px-3 py-2 text-[0.68rem] font-medium uppercase tracking-[0.09em] text-tx-3">
           Settings
         </h5>
@@ -134,7 +134,7 @@ export function AppearancePage() {
         <p className="mt-auto px-3 py-2 text-xs text-tx-3">Om · local vault</p>
       </nav>
 
-      <div className="glass-panel min-h-0 overflow-auto rounded-tile bg-s1 px-[clamp(1.2rem,2.4vw,2.4rem)] py-[calc(1.4rem*var(--d))]">
+      <div className="glass-panel min-h-0 overflow-auto rounded-tile bg-transparent px-[clamp(1.2rem,2.4vw,2.4rem)] py-[calc(1.4rem*var(--d))]">
         <h2 className="text-2xl font-semibold tracking-tight">Appearance</h2>
         <p className="mb-6 mt-1 text-[0.84rem] text-tx-3">
           Every control restyles the whole app live — sidebar, bento, board and graph all
@@ -380,7 +380,7 @@ export function AppearancePage() {
         </section>
       </div>
 
-      <aside className="glass-panel flex min-h-0 flex-col gap-3 overflow-auto rounded-tile bg-s1 p-4">
+      <aside className="glass-panel flex min-h-0 flex-col gap-3 overflow-auto rounded-tile bg-transparent p-4">
         <h4 className="text-[0.7rem] font-medium uppercase tracking-[0.08em] text-tx-3">
           Live preview
         </h4>
